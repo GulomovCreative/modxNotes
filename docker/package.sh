@@ -10,13 +10,16 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
-trap '[ $? = 0 ] || echo "Failed. To link the sources again: docker compose restart modx2 modx3" >&2' EXIT
+# build.php exits 0 on some MODX fatals: only a zip newer than this marker counts.
+marker="$(mktemp)"
+trap 'code=$?; rm -f "$marker"; [ $code = 0 ] || echo "Failed. To link the sources again: docker compose restart modx2 modx3" >&2' EXIT
 
 echo "== modx2: build"
 docker compose exec -T -u www-data -e MODX_CORE_PATH=/var/www/html/core/ -e PKG_DIST=1 modx2 \
     php /extra/modxNotes/_build/build.php
 
 zip="$(ls -t _packages/modxnotes-*.transport.zip | head -n 1)"
+[ "$zip" -nt "$marker" ] || { echo "build.php wrote no new zip to _packages/, see above" >&2; exit 1; }
 echo "== Built $zip"
 
 for site in modx2 modx3; do
