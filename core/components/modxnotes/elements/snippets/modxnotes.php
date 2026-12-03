@@ -20,7 +20,7 @@ $toPlaceholder = $modx->getOption('toPlaceholder', $scriptProperties, false);
 
 // Build query
 $c = $modx->newQuery('modxNotesItem');
-$c->sortby($sortby, $sortdir);
+$c->sortby($modx->escape($sortby), $sortdir);
 $c->where(['active' => 1]);
 $c->limit($limit);
 $items = $modx->getIterator('modxNotesItem', $c);
