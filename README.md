@@ -40,7 +40,7 @@ MODX_CORE_PATH=/путь/к/сайту/core/ PKG_DIST=1 php _build/build.php
 
 Без `PKG_DIST` скрипт сразу ставит пакет на сайт, на котором собирает. Такая сборка нужна для разработки: в неё входит резолвер `_build/resolvers/_symlinks.php`, который заменяет папки компонента в `Extras/modxNotes/` сайта символьными ссылками, если такая папка есть.
 
-Если `MODX_CORE_PATH` не задан, скрипт ищет `core/config/config.inc.php` в папках выше репозитория. Держите репозиторий вне корня сайта: `_build/build.php` не проверяет авторизацию, и из браузера его может запустить кто угодно.
+Без `MODX_CORE_PATH` скрипт ищет `core/config/config.inc.php` в папках выше репозитория, так что сайт найдётся, только если репозиторий лежит внутри его корня. Так можно делать на локальном сайте. На сайте, доступном из сети, держите репозиторий вне корня и задавайте `MODX_CORE_PATH`: `_build/build.php` не проверяет авторизацию, и из браузера его может запустить кто угодно.
 
 ## Сниппет modxNotes
 
@@ -107,11 +107,13 @@ MODX_CORE_PATH=/путь/к/сайту/core/ PKG_DIST=1 php _build/build.php
 Стенд в Docker поднимает MODX 2.8 и MODX 3 на MySQL 8, подробности в [docker/README.md](docker/README.md). Основные команды:
 
 ```bash
-cp .env.example .env    # порты и логин менеджера, необязательно
+cp .env.example .env    # порты, логин менеджера, ваш UID/GID; необязательно
 docker compose up -d    # MODX 2.8 на http://localhost:8023/manager/, MODX 3 на http://localhost:8033/manager/
-docker/package.sh       # собрать пакет с PKG_DIST=1 и поставить на оба сайта
+docker/package.sh       # собрать пакет с PKG_DIST=1 и поставить на оба сайта вместо исходников
 docker compose down     # остановить; с -v удалить и сайты с базой
 ```
+
+После `docker/package.sh` правки в репозитории на сайтах не видны, пока вы не вернёте исходники командой `docker compose restart modx2 modx3`.
 
 История изменений в [CHANGELOG.md](CHANGELOG.md).
 

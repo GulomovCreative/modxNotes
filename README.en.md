@@ -40,7 +40,7 @@ With `PKG_DIST=1` the script puts `modxnotes-<version>.transport.zip` into the r
 
 Without `PKG_DIST` the script installs the package on the site it builds on right away. That build is for development: it includes the `_build/resolvers/_symlinks.php` resolver, which replaces the component folders in the site's `Extras/modxNotes/` with symlinks if that folder exists.
 
-If `MODX_CORE_PATH` is not set, the script looks for `core/config/config.inc.php` in the folders above the repository. Keep the repository outside the site root: `_build/build.php` does not check authorization, so anyone can run it from a browser.
+Without `MODX_CORE_PATH` the script looks for `core/config/config.inc.php` in the folders above the repository, so it finds the site only if the repository is inside the site root. That is fine on a local site. On a site reachable from the network, keep the repository outside the root and set `MODX_CORE_PATH`: `_build/build.php` does not check authorization, so anyone can run it from a browser.
 
 ## The modxNotes snippet
 
@@ -107,11 +107,13 @@ Plans for the next versions are in issue [#33](https://github.com/GulomovCreativ
 The Docker setup runs MODX 2.8 and MODX 3 on MySQL 8, see [docker/README.md](docker/README.md) for details. The main commands:
 
 ```bash
-cp .env.example .env    # ports and manager login, optional
+cp .env.example .env    # ports, manager login, your UID/GID; optional
 docker compose up -d    # MODX 2.8 at http://localhost:8023/manager/, MODX 3 at http://localhost:8033/manager/
-docker/package.sh       # build the package with PKG_DIST=1 and install it on both sites
+docker/package.sh       # build the package with PKG_DIST=1 and install it on both sites in place of the sources
 docker compose down     # stop; add -v to remove the sites and the database too
 ```
+
+After `docker/package.sh`, edits in the repository do not show on the sites until you link the sources again with `docker compose restart modx2 modx3`.
 
 The change history is in [CHANGELOG.md](CHANGELOG.md).
 
