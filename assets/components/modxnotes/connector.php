@@ -9,8 +9,8 @@ if (file_exists(dirname(dirname(dirname(dirname(__FILE__)))) . '/config.core.php
 require_once MODX_CORE_PATH . 'config/' . MODX_CONFIG_KEY . '.inc.php';
 /** @noinspection PhpIncludeInspection */
 require_once MODX_CONNECTORS_PATH . 'index.php';
-/** @var modxNotes $modxNotes */
-$modxNotes = $modx->getService('modxNotes', 'modxnotes', MODX_CORE_PATH . 'components/modxnotes/model/');
+require_once MODX_CORE_PATH . 'components/modxnotes/model/modxnotes.class.php';
+$modxNotes = new modxNotes($modx);
 $modx->lexicon->load('modxnotes:default');
 
 // handle request

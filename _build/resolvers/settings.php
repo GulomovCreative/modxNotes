@@ -2,6 +2,10 @@
 /** @var xPDOTransport $transport */
 /** @var array $options */
 /** @var modX $modx */
+// On uninstall the file resolver has already removed the component files
+if (is_file(MODX_CORE_PATH . 'components/modxnotes/model/modxnotes/compat.inc.php')) {
+    require_once MODX_CORE_PATH . 'components/modxnotes/model/modxnotes/compat.inc.php';
+}
 if ($transport->xpdo && $options[xPDOTransport::PACKAGE_ACTION] == xPDOTransport::ACTION_UPGRADE) {
     $modx =& $transport->xpdo;
 

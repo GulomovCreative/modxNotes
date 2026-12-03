@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__) . '/model/modxnotes.class.php';
+
 /**
  * The home manager controller for modxNotes.
  *
@@ -15,7 +17,7 @@ class modxNotesHomeManagerController extends modExtraManagerController
      */
     public function initialize()
     {
-        $this->modxNotes = $this->modx->getService('modxNotes', 'modxnotes', MODX_CORE_PATH . 'components/modxnotes/model/');
+        $this->modxNotes = new modxNotes($this->modx);
         parent::initialize();
     }
 
