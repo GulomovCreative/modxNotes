@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 #
-# Smoke test of the release package on the stand (#36). Builds the package on
-# modx2, then on each site: removes what "docker/modx.php link" registered and
-# the component symlinks, installs the zip, checks the installed elements and
+# Smoke test of the release package on the stand (#36). Builds the package and
+# 1.2.2-pl, the last release of 1.x, on modx2, then on each site: removes what
+# "docker/modx.php link" registered and the component symlinks, installs
+# 1.2.2-pl with notes, upgrades it to the zip and checks that the notes keep
+# their order, colors and authors (smoke.php seed, upgraded), checks the installed elements and
 # the policy, runs every processor as a user without permissions and as a member
 # of Administrator, cancels actions by a plugin, checks the Manager Actions log
-# and the snippet with sortby/sortdir (smoke.php), uninstalls the package, and fails if core/cache/logs/error.log
+# and the snippet with sortby/sortdir (smoke.php), uninstalls both packages, and fails if core/cache/logs/error.log
 # got an error or a warning meanwhile.
 #
 # Usage: _build/ci/smoke.sh [modx2] [modx3]  (default: both; the named sites
@@ -22,33 +24,59 @@ zip="$(_build/ci/build.sh)"
 signature="$(basename "$zip" .transport.zip)"
 echo "== Built $zip"
 
+# 1.2.2-pl is built by its own _build/build.php, which installs on the site it builds on unless told not to.
+old=c081828144eb5133d4cdfbbbe72752af4e6c9bc6
+old_src=_packages/modxnotes-1.2.2-pl-src
+old_zip=_packages/modxnotes-1.2.2-pl.transport.zip
+git cat-file -e "$old^{commit}" 2>/dev/null || git fetch -q --depth=1 origin "$old"
+rm -rf "$old_src" "$old_zip"
+mkdir -p "$old_src"
+git archive "$old" | tar -x -C "$old_src"
+sed -i "s/'install' => true/'install' => false/" "$old_src/_build/config.inc.php"
+out="$(docker compose exec -T -u www-data modx2 php -r \
+    "define('MODX_CORE_PATH', '/var/www/html/core/'); require '/extra/modxNotes/$old_src/_build/build.php';" 2>&1)" \
+    && docker compose exec -T -u www-data modx2 cp /var/www/html/core/packages/modxnotes-1.2.2-pl.transport.zip /extra/modxNotes/_packages/ \
+    || { echo "$out"; echo "Could not build 1.2.2-pl" >&2; exit 1; }
+echo "== Built $old_zip"
+
 log=/var/www/html/core/cache/logs/error.log
 failed=0
 for site in "$@"; do
     smoke() { docker compose exec -T -u www-data "$site" php /extra/modxNotes/_build/ci/smoke.php "$@"; }
+    # docker/modx.php logs to its output: an error or a warning there (PHP notices are warnings) fails as well.
+    install() {
+        out="$(docker compose exec -T -u www-data "$site" php /extra/modxNotes/docker/modx.php install "/extra/modxNotes/$1" 2>&1)" \
+            || { echo "$out"; exit 1; }
+        echo "$out"
+        if grep -q '(ERROR\|(WARN' <<<"$out"; then
+            echo "FAIL errors or warnings while installing $1" >&2
+            failed=1
+        fi
+    }
 
-    echo "== $site: clean install"
+    echo "== $site: clean"
     docker compose exec -T "$site" rm -f "$log"
     smoke clean
     docker compose exec -T "$site" rm -rf \
         /var/www/html/core/components/modxnotes /var/www/html/assets/components/modxnotes
-    # упрощение: обновление с modxnotes-1.2.1-pl (порядок, цвета и авторы заметок на месте) не проверяется;
-    # вернуться, когда #18 и #20 определят, во что 1.2.1 обновляется на MODX 3
-    echo "skip upgrade from 1.2.1-pl"
-    # docker/modx.php logs to its output: an error or a warning there (PHP notices are warnings) fails as well.
-    out="$(docker compose exec -T -u www-data "$site" php /extra/modxNotes/docker/modx.php install "/extra/modxNotes/$zip" 2>&1)" \
-        || { echo "$out"; exit 1; }
-    echo "$out"
-    if grep -q '(ERROR\|(WARN' <<<"$out"; then
-        echo "FAIL errors or warnings while installing" >&2
+
+    echo "== $site: 1.2.2-pl with notes"
+    install "$old_zip"
+    smoke seed || failed=1
+
+    echo "== $site: upgrade to $signature"
+    install "$zip"
+    if ! grep -q 'Removed column rank' <<<"$out" || ! grep -q 'Kept column smoke_foreign' <<<"$out"; then
+        echo "FAIL the upgrade did not log that it removed rank and kept smoke_foreign" >&2
         failed=1
     fi
+    smoke upgraded || failed=1
 
     echo "== $site: processors and snippet"
     smoke check || failed=1
 
     echo "== $site: uninstall"
-    smoke uninstall "$signature" || failed=1
+    smoke uninstall "$signature" modxnotes-1.2.2-pl || failed=1
 
     # The healthcheck of the stand opens /manager/ without Accept-Language,
     # and the login page of MODX 3 warns about it on every request.
@@ -60,6 +88,8 @@ for site in "$@"; do
         # Uninstalling the policy template removes its permissions and policies with it, and then xPDO
         # warns that they are gone when it comes to them as related objects. Drops such entries whole.
         errors="$(awk '/^\[20[0-9][0-9]-/ { skip = /\(WARN .* Skipping modAccess(Permission|Policy) object \(data object does not exist/ } !skip' <<<"$errors")"
+        # 1.2.2-pl is uninstalled after 2.0.0 has removed the same files; smoke.php checks that they are gone.
+        errors="$(grep -v '(ERROR @ .*[Vv]ehicle.*) Could not find files to remove\.$' <<<"$errors" || true)"
     fi
     if [ -n "$errors" ]; then
         echo "FAIL $site: core/cache/logs/error.log is not empty:" >&2
