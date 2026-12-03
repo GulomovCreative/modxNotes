@@ -1,7 +1,7 @@
 modxNotes.Utils = {
     createNode: function (type, attributes, innerText) {
         var el = document.createElement(type);
-        for (key in attributes) {
+        for (var key in attributes) {
             el.setAttribute(key, attributes[key]);
         }
         if (innerText) {
@@ -91,7 +91,6 @@ modxNotes.Utils = {
                 });
 
                 el.append(id, this.createElement('name', data), this.createElement('description', data), remove, color);
-                el.addEventListener('click', modxNotes.Events.click);
 
                 if (data) {
                     var active = this.createNode('input', {
@@ -162,7 +161,7 @@ modxNotes.Utils = {
                         class: 'modxnote__info',
                     }),
                     user = this.createNode('a', {
-                        href: '/manager/?a=security/user/update&id=' + data.user_id,
+                        href: MODx.config.manager_url + '?a=security/user/update&id=' + data.user_id,
                         class: 'modxnote__user',
                         target: '_blank',
                         title: String.format(_('modxnotes_item_to_user'), this.ucFirst(data.user))
