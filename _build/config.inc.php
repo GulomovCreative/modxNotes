@@ -15,7 +15,7 @@ if (!defined('MODX_CORE_PATH')) {
 return [
     'name' => 'modxNotes',
     'name_lower' => 'modxnotes',
-    'version' => '1.2.2',
+    'version' => '2.0.0',
     'release' => 'pl',
     // PKG_DIST=1: release build into _packages/, not installed, without _-prefixed dev resolvers
     'dist' => (bool)getenv('PKG_DIST'),

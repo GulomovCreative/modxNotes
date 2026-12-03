@@ -15,11 +15,13 @@ class modxNotesItemCreateProcessor extends modObjectCreateProcessor
      */
     public function beforeSet()
     {
-        $name = trim($this->getProperty('name'));
-        if (empty($name)) {
+        // A title is not required: a short thought fits in the text alone
+        if (trim((string)$this->getProperty('name')) === '' && trim((string)$this->getProperty('description')) === '') {
             $this->modx->error->addField('name', $this->modx->lexicon('modxnotes_item_err_name'));
-        } elseif ($this->modx->getCount($this->classKey, ['name' => $name])) {
-            $this->modx->error->addField('name', $this->modx->lexicon('modxnotes_item_err_ae'));
+        }
+        $color = $this->getProperty('color');
+        if ($color !== null && !in_array((string)$color, modxNotesItem::COLORS, true)) {
+            $this->modx->error->addField('color', $this->modx->lexicon('modxnotes_item_err_color'));
         }
 
         return parent::beforeSet();
@@ -32,12 +34,11 @@ class modxNotesItemCreateProcessor extends modObjectCreateProcessor
     {
         $c = $this->modx->newQuery($this->classKey);
         $c->limit(1);
-        $c->sortby($this->modx->escape('rank'), 'DESC');
+        $c->sortby('position', 'DESC');
         $lastNote = $this->modx->getObject($this->classKey, $c);
-        $this->object->set('user_id', $this->modx->user->id);
-        $this->object->set('created_at', date("Y-m-d H:i:s"));
+        $this->object->touch($this->modx->user->get('id'));
         if ($lastNote) {
-            $this->object->set('rank', $lastNote->get('rank')+1);
+            $this->object->set('position', $lastNote->get('position') + 1);
         }
 
         return parent::beforeSave();

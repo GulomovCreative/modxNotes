@@ -11,7 +11,7 @@ return [
             ],
             'sortby' => [
                 'type' => 'textfield',
-                'value' => 'rank',
+                'value' => 'position',
             ],
             'sortdir' => [
                 'type' => 'list',

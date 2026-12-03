@@ -25,8 +25,8 @@ $_lang['modxnotes_item_color_yellow'] = 'Жёлтый';
 $_lang['modxnotes_item_to_user'] = 'Перейти на страницу пользователя {0}';
 $_lang['modxnotes_item_created_at'] = 'Дата создания';
 
-$_lang['modxnotes_item_err_name'] = 'Вы должны указать заголовок заметки.';
-$_lang['modxnotes_item_err_ae'] = 'Заметка с таким заголовком уже существует.';
+$_lang['modxnotes_item_err_name'] = 'Заполните заголовок или текст заметки.';
+$_lang['modxnotes_item_err_color'] = 'Нет такого цвета заметки.';
 $_lang['modxnotes_item_err_nf'] = 'Заметка не найдена.';
 $_lang['modxnotes_item_err_ns'] = 'Заметка не указана.';
 $_lang['modxnotes_item_err_remove'] = 'Ошибка при удалении заметки.';

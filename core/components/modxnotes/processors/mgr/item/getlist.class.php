@@ -4,7 +4,7 @@ class modxNotesItemGetListProcessor extends modObjectGetListProcessor
 {
     public $objectType = 'modxNotesItem';
     public $classKey = 'modxNotesItem';
-    public $defaultSortField = 'rank';
+    public $defaultSortField = 'position';
     public $defaultSortDirection = 'ASC';
     public $permission = 'modxnotes_view';
 

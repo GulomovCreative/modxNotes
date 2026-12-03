@@ -41,12 +41,28 @@ if ($transport->xpdo) {
                 } else {
                     // If the table exists
                     // 1. Operate with tables
+                    $table = $modx->getTableName($class);
                     $tableFields = [];
-                    $c = $modx->prepare("SHOW COLUMNS IN {$modx->getTableName($class)}");
+                    $c = $modx->prepare("SHOW COLUMNS IN {$table}");
                     $c->execute();
                     while ($cl = $c->fetch(PDO::FETCH_ASSOC)) {
                         $tableFields[$cl['Field']] = $cl['Field'];
                     }
+                    // Before color becomes varchar(16) NOT NULL: 1.x took any string, 2.0 only the palette.
+                    // As bytes: the table collation would let "Red" pass as "red", which the processors refuse
+                    if (isset($tableFields['color'])) {
+                        $colors = implode(', ', array_map([$modx, 'quote'], modxNotesItem::COLORS));
+                        $count = $modx->exec("UPDATE {$table} SET color = '' WHERE color IS NULL OR CAST(color AS BINARY) NOT IN ({$colors})");
+                        if ($count === false) {
+                            $modx->log(modX::LOG_LEVEL_ERROR, "Could not reset unknown colors in {$table}: " . print_r($modx->errorInfo(), true));
+                        } elseif ($count) {
+                            $modx->log(modX::LOG_LEVEL_INFO, "Reset {$count} unknown colors in {$table} to white");
+                        }
+                    }
+                    // Columns the package made and no longer uses: [column => what takes its values].
+                    // Other columns of the table are not the package's and stay.
+                    $old = ['rank' => 'position'];
+                    $before = $tableFields;
                     foreach ($modx->getFields($class) as $field => $v) {
                         if (in_array($field, $tableFields)) {
                             unset($tableFields[$field]);
@@ -55,12 +71,25 @@ if ($transport->xpdo) {
                             $manager->addField($class, $field);
                         }
                     }
-                    foreach ($tableFields as $field) {
-                        $manager->removeField($class, $field);
+                    foreach (array_intersect_key($old, $tableFields) as $field => $to) {
+                        // The values are copied only into a column added just now: if it was there before, an earlier
+                        // upgrade stopped halfway, and which of the two holds the order is for the admin to decide
+                        if (isset($before[$to])) {
+                            $modx->log(modX::LOG_LEVEL_ERROR, "{$table} has both {$field} and {$to}, {$field} is kept: copy what is needed into {$to} and drop {$field} by hand");
+                        } elseif ($modx->exec("UPDATE {$table} SET {$modx->escape($to)} = {$modx->escape($field)}") === false) {
+                            $modx->log(modX::LOG_LEVEL_ERROR, "Could not copy {$field} to {$to} in {$table}, {$field} is kept: " . print_r($modx->errorInfo(), true));
+                        } elseif ($manager->removeField($class, $field)) {
+                            $modx->log(modX::LOG_LEVEL_INFO, "Removed column {$field} of {$table}, its values are in {$to}");
+                        } else {
+                            $modx->log(modX::LOG_LEVEL_ERROR, "Copied {$field} to {$to} in {$table}, but could not drop {$field}: drop it by hand");
+                        }
+                    }
+                    foreach (array_diff_key($tableFields, $old) as $field) {
+                        $modx->log(modX::LOG_LEVEL_INFO, "Kept column {$field} of {$table}: modxNotes did not create it");
                     }
                     // 2. Operate with indexes
                     $indexes = [];
-                    $c = $modx->prepare("SHOW INDEX FROM {$modx->getTableName($class)}");
+                    $c = $modx->prepare("SHOW INDEX FROM {$table}");
                     $c->execute();
                     while ($row = $c->fetch(PDO::FETCH_ASSOC)) {
                         $name = $row['Key_name'];
@@ -75,9 +104,10 @@ if ($transport->xpdo) {
                         $indexes[$name] = implode(':', $values);
                     }
                     $map = $modx->getIndexMeta($class);
-                    // Remove old indexes
+                    // Remove the index of a column in $old (index name = column name) when the column could not be
+                    // dropped; a dropped column has taken its index with it
                     foreach ($indexes as $key => $index) {
-                        if (!isset($map[$key])) {
+                        if (isset($old[$key]) && !isset($map[$key])) {
                             if ($manager->removeIndex($class, $key)) {
                                 $modx->log(modX::LOG_LEVEL_INFO, "Removed index \"{$key}\" of the table \"{$class}\"");
                             }
