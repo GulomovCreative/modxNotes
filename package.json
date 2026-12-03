@@ -1,0 +1,20 @@
+{
+  "name": "modxnotes",
+  "type": "module",
+  "private": true,
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && bun test"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/bun": "^1.4.5",
+    "svelte": "^5.60.0",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6",
+    "vite": "^8.4.1"
+  }
+}

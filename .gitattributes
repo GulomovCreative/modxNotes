@@ -5,6 +5,9 @@
 *.gif binary
 *.zip binary
 
+# Сборка src/ (bun run build): в диффах PR свёрнута.
+/assets/components/modxnotes/mgr/** linguist-generated
+
 # Файлы разработки не нужны в архиве исходников (git archive, zip с GitHub).
 /.github export-ignore
 /docker export-ignore
