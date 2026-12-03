@@ -13,8 +13,6 @@ class modxNotesPackage
     public $category;
     public $category_attributes = [];
 
-    protected $_idx = 1;
-
 
     /**
      * modxNotesPackage constructor.
@@ -82,6 +80,9 @@ class modxNotesPackage
      */
     protected function model()
     {
+        if (empty($this->config['regenerate_model'])) {
+            return;
+        }
         $model_file = $this->config['core'] . 'model/schema/' . $this->config['name_lower'] . '.mysql.schema.xml';
         if (!file_exists($model_file) || empty(file_get_contents($model_file))) {
             return;
@@ -98,41 +99,36 @@ class modxNotesPackage
         $manager = $this->modx->getManager();
         /** @var xPDOGenerator $generator */
         $generator = $manager->getGenerator();
-        $generator->parseSchema(
-            $this->config['core'] . 'model/schema/' . $this->config['name_lower'] . '.mysql.schema.xml',
-            $this->config['core'] . 'model/'
-        );
+        $generator->parseSchema($model_file, $this->config['core'] . 'model/');
+        // parseSchema() returns true even when it could not write the files, so check the maps it should have made
+        foreach (simplexml_load_file($model_file)->object as $object) {
+            $map = $this->config['core'] . 'model/' . $this->config['name_lower'] . '/mysql/' . strtolower($object['class']) . '.map.inc.php';
+            if (!is_file($map)) {
+                $this->fail("Could not generate the model from {$model_file}: {$map} is missing");
+            }
+        }
         $this->modx->log(modX::LOG_LEVEL_INFO, 'Model updated');
     }
 
 
     /**
-     * Install nodejs and update assets
+     * Build the frontend with "bun run build" when the repository has package.json
      */
     protected function assets()
     {
-        $output = [];
-        if (!file_exists($this->config['build'] . 'node_modules')) {
-            putenv('PATH=' . trim(shell_exec('echo $PATH')) . ':' . dirname(MODX_BASE_PATH) . '/');
-            if (file_exists($this->config['build'] . 'package.json')) {
-                $this->modx->log(modX::LOG_LEVEL_INFO, 'Trying to install or update nodejs dependencies');
-                $output = [
-                    shell_exec('cd ' . $this->config['build'] . ' && npm config set scripts-prepend-node-path true && npm install'),
-                ];
-            }
-            if (file_exists($this->config['build'] . 'gulpfile.js')) {
-                $output = array_merge($output, [
-                    shell_exec('cd ' . $this->config['build'] . ' && npm link gulp'),
-                    shell_exec('cd ' . $this->config['build'] . ' && gulp copy'),
-                ]);
-            }
-            if ($output) {
-                $this->modx->log(xPDO::LOG_LEVEL_INFO, implode("\n", array_map('trim', $output)));
-            }
+        if (empty($this->config['build_assets'])) {
+            return;
         }
-        if (file_exists($this->config['build'] . 'gulpfile.js')) {
-            $output = shell_exec('cd ' . $this->config['build'] . ' && gulp default 2>&1');
-            $this->modx->log(xPDO::LOG_LEVEL_INFO, 'Compile scripts and styles ' . trim($output));
+        if (!file_exists($this->config['root'] . 'package.json')) {
+            $this->modx->log(modX::LOG_LEVEL_INFO, 'No package.json, skipped building assets');
+
+            return;
+        }
+        $this->modx->log(modX::LOG_LEVEL_INFO, 'Running bun run build');
+        exec('cd ' . escapeshellarg($this->config['root']) . ' && bun run build 2>&1', $output, $code);
+        $this->modx->log(modX::LOG_LEVEL_INFO, implode("\n", $output));
+        if ($code !== 0) {
+            $this->fail("bun run build exited with code {$code}");
         }
     }
 
@@ -209,82 +205,6 @@ class modxNotesPackage
 
 
     /**
-     * Add Dashboard Widgets
-     */
-    protected function widgets()
-    {
-        /** @noinspection PhpIncludeInspection */
-        $widgets = include($this->config['elements'] . 'widgets.php');
-        if (!is_array($widgets)) {
-            $this->modx->log(modX::LOG_LEVEL_ERROR, 'Could not package in Dashboard Widgets');
-
-            return;
-        }
-        $attributes = [
-            xPDOTransport::PRESERVE_KEYS => true,
-            xPDOTransport::UPDATE_OBJECT => !empty($this->config['update']['widgets']),
-            xPDOTransport::UNIQUE_KEY => 'name',
-        ];
-        foreach ($widgets as $name => $data) {
-            /** @var modDashboardWidget $widget */
-            $widget = $this->modx->newObject('modDashboardWidget');
-            $widget->fromArray(array_merge([
-                'name' => $name,
-                'namespace' => 'core',
-                'lexicon' => 'core:dashboards',
-            ], $data), '', true, true);
-            $vehicle = $this->builder->createVehicle($widget, $attributes);
-            $this->builder->putVehicle($vehicle);
-        }
-        $this->modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($widgets) . ' Dashboard Widgets');
-    }
-
-
-    /**
-     * Add resources
-     */
-    protected function resources()
-    {
-        /** @noinspection PhpIncludeInspection */
-        $resources = include($this->config['elements'] . 'resources.php');
-        if (!is_array($resources)) {
-            $this->modx->log(modX::LOG_LEVEL_ERROR, 'Could not package in Resources');
-
-            return;
-        }
-        $attributes = [
-            xPDOTransport::UNIQUE_KEY => 'id',
-            xPDOTransport::PRESERVE_KEYS => true,
-            xPDOTransport::UPDATE_OBJECT => !empty($this->config['update']['resources']),
-            xPDOTransport::RELATED_OBJECTS => false,
-        ];
-        $objects = [];
-        foreach ($resources as $context => $items) {
-            $menuindex = 0;
-            foreach ($items as $alias => $item) {
-                if (!isset($item['id'])) {
-                    $item['id'] = $this->_idx++;
-                }
-                $item['alias'] = $alias;
-                $item['context_key'] = $context;
-                $item['menuindex'] = $menuindex++;
-                $objects = array_merge(
-                    $objects,
-                    $this->_addResource($item, $alias)
-                );
-            }
-        }
-
-        /** @var modResource $resource */
-        foreach ($objects as $resource) {
-            $vehicle = $this->builder->createVehicle($resource, $attributes);
-            $this->builder->putVehicle($vehicle);
-        }
-        $this->modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($objects) . ' Resources');
-    }
-
-
-    /**
      * Add events
      */
     protected function events() {
@@ -310,68 +230,6 @@ class modxNotesPackage
             $this->builder->putVehicle($vehicle);
         }
         $this->modx->log(xPDO::LOG_LEVEL_INFO, 'Packaged in ' . count($events) . ' Plugins events.');
-    }
-
-
-    /**
-     * Add plugins
-     */
-    protected function plugins()
-    {
-        /** @noinspection PhpIncludeInspection */
-        $plugins = include($this->config['elements'] . 'plugins.php');
-        if (!is_array($plugins)) {
-            $this->modx->log(modX::LOG_LEVEL_ERROR, 'Could not package in Plugins');
-
-            return;
-        }
-        $this->category_attributes[xPDOTransport::RELATED_OBJECT_ATTRIBUTES]['Plugins'] = [
-            xPDOTransport::UNIQUE_KEY => 'name',
-            xPDOTransport::PRESERVE_KEYS => false,
-            xPDOTransport::UPDATE_OBJECT => !empty($this->config['update']['plugins']),
-            xPDOTransport::RELATED_OBJECTS => true,
-            xPDOTransport::RELATED_OBJECT_ATTRIBUTES => [
-                'PluginEvents' => [
-                    xPDOTransport::PRESERVE_KEYS => true,
-                    xPDOTransport::UPDATE_OBJECT => true,
-                    xPDOTransport::UNIQUE_KEY => ['pluginid', 'event'],
-                ],
-            ],
-        ];
-        $objects = [];
-        foreach ($plugins as $name => $data) {
-            /** @var modPlugin $plugin */
-            $plugin = $this->modx->newObject('modPlugin');
-            $plugin->fromArray(array_merge([
-                'name' => $name,
-                'category' => 0,
-                'description' => @$data['description'],
-                'plugincode' => $this::_getContent($this->config['core'] . 'elements/plugins/' . $data['file'] . '.php'),
-                'static' => !empty($this->config['static']['plugins']),
-                'source' => 1,
-                'static_file' => 'core/components/' . $this->config['name_lower'] . '/elements/plugins/' . $data['file'] . '.php',
-            ], $data), '', true, true);
-
-            $events = [];
-            if (!empty($data['events'])) {
-                foreach ($data['events'] as $event_name => $event_data) {
-                    /** @var modPluginEvent $event */
-                    $event = $this->modx->newObject('modPluginEvent');
-                    $event->fromArray(array_merge([
-                        'event' => $event_name,
-                        'priority' => 0,
-                        'propertyset' => 0,
-                    ], $event_data), '', true, true);
-                    $events[] = $event;
-                }
-            }
-            if (!empty($events)) {
-                $plugin->addMany($events);
-            }
-            $objects[] = $plugin;
-        }
-        $this->category->addMany($objects);
-        $this->modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($objects) . ' Plugins');
     }
 
 
@@ -458,132 +316,6 @@ class modxNotesPackage
 
 
     /**
-     * Add templates
-     */
-    protected function templates()
-    {
-        /** @noinspection PhpIncludeInspection */
-        $templates = include($this->config['elements'] . 'templates.php');
-        if (!is_array($templates)) {
-            $this->modx->log(modX::LOG_LEVEL_ERROR, 'Could not package in Templates');
-
-            return;
-        }
-        $this->category_attributes[xPDOTransport::RELATED_OBJECT_ATTRIBUTES]['Templates'] = [
-            xPDOTransport::UNIQUE_KEY => 'templatename',
-            xPDOTransport::PRESERVE_KEYS => false,
-            xPDOTransport::UPDATE_OBJECT => !empty($this->config['update']['templates']),
-            xPDOTransport::RELATED_OBJECTS => false,
-        ];
-        $objects = [];
-        foreach ($templates as $name => $data) {
-            /** @var modTemplate[] $objects */
-            $objects[$name] = $this->modx->newObject('modTemplate');
-            $objects[$name]->fromArray(array_merge([
-                'templatename' => $name,
-                'description' => $data['description'],
-                'content' => $this::_getContent($this->config['core'] . 'elements/templates/' . $data['file'] . '.tpl'),
-                'static' => !empty($this->config['static']['templates']),
-                'source' => 1,
-                'static_file' => 'core/components/' . $this->config['name_lower'] . '/elements/templates/' . $data['file'] . '.tpl',
-            ], $data), '', true, true);
-        }
-        $this->category->addMany($objects);
-        $this->modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($objects) . ' Templates');
-    }
-
-
-    /**
-     * Add access policy
-     */
-    protected function policies()
-    {
-        /** @noinspection PhpIncludeInspection */
-        $policies = include($this->config['elements'] . 'policies.php');
-        if (!is_array($policies)) {
-            $this->modx->log(modX::LOG_LEVEL_ERROR, 'Could not package in Access Policies');
-            return;
-        }
-        $attributes = [
-            xPDOTransport::PRESERVE_KEYS => false,
-            xPDOTransport::UNIQUE_KEY => array('name'),
-            xPDOTransport::UPDATE_OBJECT => !empty($this->config['update']['policies']),
-        ];
-        foreach ($policies as $name => $data) {
-            if (isset($data['data'])) {
-                $data['data'] = json_encode($data['data']);
-            }
-            /** @var $policy modAccessPolicy */
-            $policy = $this->modx->newObject('modAccessPolicy');
-            $policy->fromArray(array_merge(array(
-                    'name' => $name,
-                    'lexicon' => $this->config['name_lower'] . ':permissions',
-                ), $data)
-                , '', true, true);
-            $vehicle = $this->builder->createVehicle($policy, $attributes);
-            $this->builder->putVehicle($vehicle);
-        }
-        $this->modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($policies) . ' Access Policies');
-    }
-
-
-    /**
-     * Add policy templates
-     */
-    protected function policy_templates()
-    {
-        /** @noinspection PhpIncludeInspection */
-        $policy_templates = include($this->config['elements'] . 'policy_templates.php');
-        if (!is_array($policy_templates)) {
-            $this->modx->log(modX::LOG_LEVEL_ERROR, 'Could not package in Policy Templates');
-            return;
-        }
-        $attributes = [
-            xPDOTransport::PRESERVE_KEYS => false,
-            xPDOTransport::UNIQUE_KEY => array('name'),
-            xPDOTransport::UPDATE_OBJECT => !empty($this->config['update']['policy_templates']),
-            xPDOTransport::RELATED_OBJECTS => true,
-            xPDOTransport::RELATED_OBJECT_ATTRIBUTES => array(
-                'Permissions' => array(
-                    xPDOTransport::PRESERVE_KEYS => false,
-                    xPDOTransport::UPDATE_OBJECT => !empty($this->config['update']['permission']),
-                    xPDOTransport::UNIQUE_KEY => array('template', 'name'),
-                ),
-            ),
-        ];
-        foreach ($policy_templates as $name => $data) {
-            $permissions = array();
-            if (isset($data['permissions']) && is_array($data['permissions'])) {
-                foreach ($data['permissions'] as $name2 => $data2) {
-                    /** @var $permission modAccessPermission */
-                    $permission = $this->modx->newObject('modAccessPermission');
-                    $permission->fromArray(array_merge(array(
-                            'name' => $name2,
-                            'description' => $name2,
-                            'value' => true,
-                        ), $data2)
-                        , '', true, true);
-                    $permissions[] = $permission;
-                }
-            }
-            /** @var $permission modAccessPolicyTemplate */
-            $permission = $this->modx->newObject('modAccessPolicyTemplate');
-            $permission->fromArray(array_merge(array(
-                    'name' => $name,
-                    'lexicon' => $this->config['name_lower'] . ':permissions',
-                ), $data)
-                , '', true, true);
-            if (!empty($permissions)) {
-                $permission->addMany($permissions);
-            }
-            $vehicle = $this->builder->createVehicle($permission, $attributes);
-            $this->builder->putVehicle($vehicle);
-        }
-        $this->modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($policy_templates) . ' Access Policy Templates');
-    }
-
-
-    /**
      * @param $filename
      *
      * @return string
@@ -599,60 +331,6 @@ class modxNotesPackage
         }
 
         return '';
-    }
-
-
-    /**
-     * @param array $data
-     * @param string $uri
-     * @param int $parent
-     *
-     * @return array
-     */
-    protected function _addResource(array $data, $uri, $parent = 0)
-    {
-        $file = $data['context_key'] . '/' . $uri;
-        /** @var modResource $resource */
-        $resource = $this->modx->newObject('modResource');
-        $resource->fromArray(array_merge([
-            'parent' => $parent,
-            'published' => true,
-            'deleted' => false,
-            'hidemenu' => false,
-            'createdon' => time(),
-            'template' => 1,
-            'isfolder' => !empty($data['isfolder']) || !empty($data['resources']),
-            'uri' => $uri,
-            'uri_override' => false,
-            'richtext' => false,
-            'searchable' => true,
-            'content' => $this::_getContent($this->config['core'] . 'elements/resources/' . $file . '.tpl'),
-        ], $data), '', true, true);
-
-        if (!empty($data['groups'])) {
-            foreach ($data['groups'] as $group) {
-                $resource->joinGroup($group);
-            }
-        }
-        $resources[] = $resource;
-
-        if (!empty($data['resources'])) {
-            $menuindex = 0;
-            foreach ($data['resources'] as $alias => $item) {
-                if (!isset($item['id'])) {
-                    $item['id'] = $this->_idx++;
-                }
-                $item['alias'] = $alias;
-                $item['context_key'] = $data['context_key'];
-                $item['menuindex'] = $menuindex++;
-                $resources = array_merge(
-                    $resources,
-                    $this->_addResource($item, $uri . '/' . $alias, $data['id'])
-                );
-            }
-        }
-
-        return $resources;
     }
 
 
@@ -699,6 +377,35 @@ class modxNotesPackage
 
 
     /**
+     * Copy the package into _packages/ of the repository
+     */
+    protected function export()
+    {
+        $name = $this->builder->getSignature() . '.transport.zip';
+        $target = $this->config['root'] . '_packages/';
+        if (!is_dir($target) && !mkdir($target, 0755, true)) {
+            $this->fail("Could not create {$target}");
+        }
+        if (!copy(MODX_CORE_PATH . 'packages/' . $name, $target . $name)) {
+            $this->fail("Could not copy the package to {$target}");
+        }
+        $this->modx->log(modX::LOG_LEVEL_INFO, 'Package saved to _packages/' . $name);
+    }
+
+
+    /**
+     * Log an error and stop the build with a non-zero exit code
+     *
+     * @param string $message
+     */
+    protected function fail($message)
+    {
+        $this->modx->log(modX::LOG_LEVEL_ERROR, $message);
+        exit(1);
+    }
+
+
+    /**
      * @return modPackageBuilder
      */
     public function process()
@@ -734,22 +441,9 @@ class modxNotesPackage
 
         // Add resolvers into vehicle
         $resolvers = scandir($this->config['resolvers']);
-        // Remove Office files
-        if (!in_array('office', $resolvers)) {
-            if ($cache = $this->modx->getCacheManager()) {
-                $dirs = [
-                    $this->config['assets'] . 'js/office',
-                    $this->config['core'] . 'controllers/office',
-                    $this->config['core'] . 'processors/office',
-                ];
-                foreach ($dirs as $dir) {
-                    $cache->deleteTree($dir, ['deleteTop' => true, 'skipDirs' => false, 'extensions' => []]);
-                }
-            }
-            $this->modx->log(modX::LOG_LEVEL_INFO, 'Deleted Office files');
-        }
         foreach ($resolvers as $resolver) {
-            if (in_array($resolver[0], ['_', '.'])) {
+            // _-prefixed resolvers serve the dev site only and stay out of a release build
+            if ($resolver[0] === '.' || ($resolver[0] === '_' && !empty($this->config['dist']))) {
                 continue;
             }
             if ($vehicle->resolve('php', ['source' => $this->config['resolvers'] . $resolver])) {
@@ -766,7 +460,12 @@ class modxNotesPackage
         $this->modx->log(modX::LOG_LEVEL_INFO, 'Added package attributes and setup options.');
 
         $this->modx->log(modX::LOG_LEVEL_INFO, 'Packing up transport package zip...');
-        $this->builder->pack();
+        if (!$this->builder->pack()) {
+            $this->fail('Could not pack the transport package.');
+        }
+        if (!empty($this->config['dist'])) {
+            $this->export();
+        }
 
         if (!empty($this->config['install'])) {
             $this->install();
@@ -782,6 +481,10 @@ if (!file_exists(dirname(__FILE__) . '/config.inc.php')) {
     exit('Could not load MODX config. Please specify correct MODX_CORE_PATH constant in config file!');
 }
 $config = require(dirname(__FILE__) . '/config.inc.php');
+if (!file_exists(MODX_CORE_PATH . 'model/modx/modx.class.php')) {
+    echo 'MODX not found in ' . MODX_CORE_PATH . ': set MODX_CORE_PATH to the core/ directory of a MODX site' . PHP_EOL;
+    exit(1);
+}
 $install = new modxNotesPackage(MODX_CORE_PATH, $config);
 $builder = $install->process();
 

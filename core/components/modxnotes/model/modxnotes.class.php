@@ -2,6 +2,9 @@
 
 class modxNotes
 {
+    // Must match the version in _build/config.inc.php, _build/ci/version.php checks it
+    const VERSION = '1.2.2';
+
     /** @var modX $modx */
     public $modx;
 
