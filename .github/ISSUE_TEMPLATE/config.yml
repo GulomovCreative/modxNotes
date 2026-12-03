@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Дорожная карта
+    url: https://github.com/GulomovCreative/modxNotes/issues/33
+    about: Что уже запланировано на следующие версии
+  - name: Документация modxNotes
+    url: https://github.com/GulomovCreative/modxNotes#readme
+    about: Сниппет, системная настройка и события

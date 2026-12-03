@@ -1,0 +1,27 @@
+name: Улучшение
+description: Новое поведение или возможность
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Задача
+      description: Какую проблему это решает. Опишите, что вы делаете и где мешает.
+      placeholder: Заметки о конкретной странице приходится искать в общем списке, связи заметки с ресурсом нет.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Предложение
+      placeholder: Показывать заметки на вкладке ресурса и привязывать к нему новые.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Альтернативы
+      description: "Что уже пробовали и почему этого не хватает. Сначала загляните в дорожную карту #33."
+    validations:
+      required: false
