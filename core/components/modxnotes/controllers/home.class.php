@@ -72,7 +72,8 @@ class modxNotesHomeManagerController extends modExtraManagerController
             'username' => $this->modx->user->get('username'),
             'now' => modxNotesItem::now($this->modx),
         ];
-        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
+        // JSON_INVALID_UTF8_SUBSTITUTE: a broken byte in a username must not turn the config into an empty script
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE;
         $this->addHtml('<script>window.modxNotesConfig = ' . json_encode($config, $flags) . ';</script>');
 
         $dev = $this->getDevServerUrl();

@@ -25,7 +25,7 @@ export function locale(language: string): string | undefined {
   }
 }
 
-/** A date of the last day relative to now ("5 minutes ago"), an older one in full; title has the full date */
+/** A date of the last day relative to now ("5 minutes ago"), an older one as date and time; title has the full date */
 export function formatDate(date: Date, now: number, language?: string): { text: string, title: string } {
   const diff = date.getTime() - now
   const title = new Intl.DateTimeFormat(language, { dateStyle: 'full', timeStyle: 'short' }).format(date)

@@ -22,6 +22,8 @@
   let timer: ReturnType<typeof setTimeout> | undefined
   // One request at a time: a new note gets its id before the next save
   let queue = Promise.resolve()
+  // Removed from the page: the saves still in the queue are dropped, a create in flight is undone
+  let removed = false
 
   const created = $derived(parseDate(note.created_at, skew))
   const date = $derived(created && formatDate(created, now, language))
@@ -35,20 +37,29 @@
   function save() {
     clearTimeout(timer)
     timer = undefined
+    // The bound prop is gone once the card is removed, the note object stays
+    const item = note
     queue = queue.then(async () => {
-      const params = { name: note.name, description: note.description }
-      if (note.id) {
-        await request('mgr/item/update', { id: note.id, ...params })
+      if (removed) {
         return
       }
-      if (!note.name.trim() && !note.description.trim()) {
+      const params = { name: item.name, description: item.description }
+      if (item.id) {
+        await request('mgr/item/update', { id: item.id, ...params })
+        return
+      }
+      if (!item.name.trim() && !item.description.trim()) {
         return
       }
       const response = await request<Note>('mgr/item/create', params)
       if (response?.object) {
         const { id, created_at, user_id, active } = response.object
-        Object.assign(note, { id, created_at, user_id, active, user: config.username })
-        oncreate()
+        Object.assign(item, { id, created_at, user_id, active, user: config.username })
+        if (removed) {
+          await request('mgr/item/remove', { id })
+        } else {
+          oncreate()
+        }
       }
     })
   }
@@ -64,8 +75,10 @@
   }
 
   async function toggle() {
-    if (await request(note.active ? 'mgr/item/disable' : 'mgr/item/enable', { id: note.id })) {
-      note.active = !note.active
+    // Taken before the request: a second click before the answer asks for the same state, not the opposite one
+    const active = !note.active
+    if (await request(active ? 'mgr/item/enable' : 'mgr/item/disable', { id: note.id })) {
+      note.active = active
     }
   }
 
@@ -76,17 +89,42 @@
   }
 
   async function remove() {
+    if (note.id && !confirm(_('modxnotes_item_remove_confirm'))) {
+      return
+    }
+    // A pending save must not reach the server after the note is gone
+    const pending = !!timer
+    clearTimeout(timer)
+    timer = undefined
     if (!note.id) {
-      clearTimeout(timer)
+      removed = true
       onremove()
-    } else if (confirm(_('modxnotes_item_remove_confirm')) && await request('mgr/item/remove', { id: note.id })) {
+    } else if (await request('mgr/item/remove', { id: note.id })) {
+      removed = true
       onremove()
+    } else if (pending) {
+      save()
     }
   }
 
+  // Marks a drag of a card, so a drag of text from a field neither moves notes nor gets stopped by them
+  const type = 'application/x-modxnotes'
+
   function dragstart(event: DragEvent) {
-    event.dataTransfer?.setData('text/plain', String(note.id))
+    if (event.target !== event.currentTarget) {
+      return
+    }
+    event.dataTransfer?.setData(type, String(note.id))
     ondragstart()
+  }
+
+  function drop(event: DragEvent) {
+    if (event.dataTransfer?.types.includes(type)) {
+      event.preventDefault()
+      if (event.type === 'drop') {
+        ondrop()
+      }
+    }
   }
 </script>
 
@@ -97,8 +135,8 @@
   style:--note-bg="var(--mn-{note.color || 'white'})"
   draggable={can.save && !!note.id && !editing}
   ondragstart={dragstart}
-  ondragover={event => event.preventDefault()}
-  ondrop={event => { event.preventDefault(); ondrop() }}
+  ondragover={drop}
+  ondrop={drop}
   onfocusin={event => editing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement}
   onfocusout={blur}
 >
@@ -295,7 +333,7 @@
     box-shadow: inset 0 0 0 2px var(--note-bg), 0 0 0 1px var(--mn-ink);
   }
 
-  /* The controls show on hover, as before, and on keyboard focus */
+  /* The controls show on hover, as before, and while the card has focus */
   .note__remove,
   .note__toolbar {
     opacity: 0;

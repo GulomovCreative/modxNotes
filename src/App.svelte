@@ -32,7 +32,8 @@
       return
     }
     const results = response.results ?? []
-    notes.push(...results.map(note => ({ ...note, key: `n${note.id}` })))
+    // description may be NULL in the table: as null it would be saved back as the text "null"
+    notes.push(...results.map(note => ({ ...note, description: note.description ?? '', key: `n${note.id}` })))
     offset += results.length
     total = Number(response.total)
     loaded = true
