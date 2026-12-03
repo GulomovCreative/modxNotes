@@ -1,0 +1,54 @@
+name: Ошибка
+description: Что-то сломалось или работает не так
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Что произошло
+      description: Что вы видите. Без догадок о причине.
+      placeholder: После перетаскивания заметки порядок в списке не меняется, после перезагрузки страницы заметка возвращается на старое место.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что ожидалось
+      placeholder: Заметка остаётся там, куда её перетащили.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги
+      placeholder: |
+        1. Открыть «Пакеты» → «modxNotes»
+        2. Перетащить третью заметку на место первой
+        3. Перезагрузить страницу
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Версии
+      description: "modxNotes / MODX / PHP / MySQL или MariaDB"
+      placeholder: "modxNotes 1.2.1-pl, MODX 2.8.6-pl, PHP 7.4.33, MySQL 8.0.36"
+    validations:
+      required: true
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Вызов сниппета или чанк
+      description: Если ошибка в выводе на сайте. Минимальный код, на котором она повторяется.
+      render: html
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Журнал ошибок и ответ коннектора
+      description: Строки из журнала ошибок MODX, ответ запроса к connector.php из вкладки Network.
+      render: shell
+    validations:
+      required: false

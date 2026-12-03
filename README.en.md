@@ -1,0 +1,122 @@
+# modxNotes
+
+[Русский](README.md)
+
+[![LICENSE](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](./LICENSE) [![Contributors](https://img.shields.io/github/contributors/gulomovcreative/modxnotes.svg)](https://github.com/gulomovcreative/modxnotes/graphs/contributors)
+
+Notes in the MODX Revolution manager. The notes page is written in plain JavaScript without ExtJS components. The `modxNotes` snippet outputs notes on the site.
+
+## Features
+
+- A "modxNotes" page under the Extras menu. Notes are shown as cards with a title and a description.
+- There is no Save button. A new note is saved when its field loses focus, and changes to an existing note are saved a second after you stop typing.
+- The title is required and must differ from the titles of other notes.
+- Four card colors: white, green, yellow and red.
+- Drag and drop to reorder notes.
+- A note can be disabled. A disabled note stays in the manager, but the snippet skips it.
+- Each card shows the author, linked to their profile, and the creation date in the format from the `modxnotes_date_format` setting.
+- Deleting a note asks for confirmation.
+- The list loads 12 notes at a time as you scroll.
+- Six `mnOn*` events for plugins.
+- Russian and English lexicons.
+
+## Requirements
+
+- MODX Revolution 2.x. Version 1.x does not support MODX 3.
+- MySQL. Since MySQL 8.0.2 `rank` is a reserved word, and version 1.2.1 breaks note ordering there: new notes all get the same position, drag and drop does not renumber the list, and the snippet sorted by `rank` outputs nothing. Fixed in 1.2.2.
+- Whatever PHP version your MODX 2.x supports.
+
+## Installation
+
+The package is not yet in the extras catalogs or in GitHub Releases, so you build it from source. The build needs a working MODX 2.x site: the script loads its core and connects to its database.
+
+```bash
+git clone https://github.com/GulomovCreative/modxNotes.git
+cd modxNotes
+MODX_CORE_PATH=/path/to/site/core/ PKG_DIST=1 php _build/build.php
+```
+
+With `PKG_DIST=1` the script puts `modxnotes-<version>.transport.zip` into the repository's `_packages/` folder and installs nothing. To install the package, put the zip into `core/packages/` of the target site and click "Search Locally for Packages" in the Installer. After installation the notes are under Extras → modxNotes.
+
+Without `PKG_DIST` the script installs the package on the site it builds on right away. That build is for development: it includes the `_build/resolvers/_symlinks.php` resolver, which replaces the component folders in the site's `Extras/modxNotes/` with symlinks if that folder exists.
+
+Without `MODX_CORE_PATH` the script looks for `core/config/config.inc.php` in the folders above the repository, so it finds the site only if the repository is inside the site root. That is fine on a local site. On a site reachable from the network, keep the repository outside the root and set `MODX_CORE_PATH`: `_build/build.php` does not check authorization, so anyone can run it from a browser.
+
+## The modxNotes snippet
+
+Outputs enabled notes through a chunk.
+
+```
+[[!modxNotes? &sortby=`created_at` &sortdir=`DESC` &limit=`5`]]
+```
+
+Saving a note does not clear the site cache, so the snippet is easier to use uncached (`[[!modxNotes]]`).
+
+| Property | Default | Description |
+|---|---|---|
+| `tpl` | `tpl.modxNotes.item` | Chunk for a single note. |
+| `sortby` | `rank` | Sort field: `id`, `name`, `description`, `color`, `active`, `rank`, `created_at` or `user_id`. Since 1.2.2 any other value falls back to `rank`. |
+| `sortdir` | `ASC` | Sort direction, `ASC` or `DESC`. Since 1.2.2 any other value is treated as `ASC`. In 1.2.1 the property was ignored and notes were always sorted ascending. |
+| `limit` | `10` | How many notes to output. |
+| `outputSeparator` | newline | String placed between notes. |
+| `toPlaceholder` | none | Placeholder name. If set, the snippet outputs nothing and puts the result into this placeholder. |
+
+The chunk receives every field of the note: `[[+id]]`, `[[+name]]`, `[[+description]]`, `[[+color]]`, `[[+active]]`, `[[+rank]]`, `[[+created_at]]` (as `YYYY-MM-DD hh:mm:ss`), `[[+user_id]]`.
+
+Since 1.2.2 the snippet escapes string fields before passing them to the chunk: HTML characters become entities, and `[` and `]` become `&#91;` and `&#93;`, so MODX tags in a note's text are not executed on the site. Do not add `:htmlent` in your own chunk, or the text gets escaped twice.
+
+## System setting
+
+| Key | Default | Description |
+|---|---|---|
+| `modxnotes_date_format` | `%d.%m.%Y %H:%M` | Format of the creation date on cards in the manager, in `strftime` syntax. Does not affect the snippet output. |
+
+In 1.2.1 the setting was in the `modextra_main` area. Since 1.2.2 it is in the "General" area (`modxnotes_main`). Upgrading from 1.2.1 to 1.2.2 moves the area and keeps the value.
+
+## Events
+
+The package registers six events. Attach a plugin to them and it runs when notes are changed in the manager.
+
+| Event | When it fires |
+|---|---|
+| `mnOnBeforeCreateNote` | Before a new note is saved. |
+| `mnOnCreateNote` | After a new note is saved. |
+| `mnOnBeforeUpdateNote` | Before changes are saved: text, color, enabling, disabling, drag and drop. |
+| `mnOnUpdateNote` | After the same changes are saved. |
+| `mnOnBeforeRemoveNote` | Before a note is removed. |
+| `mnOnRemoveNote` | After a note is removed. |
+
+Every event gets `$object`, the note object (`modxNotesItem`). On creation and on text changes MODX also passes `$mode` (`new` or `upd`), `$id` and `$modxNotesItem`, plus `$data` with the note fields in the `Before` events.
+
+Only `mnOnBeforeCreateNote`, and `mnOnBeforeUpdateNote` on text changes, can cancel the action. The plugin does it by calling `$modx->event->output('Reason')`: the note is not saved, and the message comes back in the connector response. The notes page does not display such messages. On color changes, enabling, disabling, drag and drop and removal the plugin's output is ignored.
+
+While you edit the text, `mnOnBeforeUpdateNote` and `mnOnUpdateNote` fire on every autosave, that is, after each pause in typing.
+
+On drag and drop the events fire once, for the dragged note. The other notes get renumbered without events.
+
+## Permissions
+
+The package has no permissions of its own. The notes page and every action on notes are available to any user who can log in to the manager.
+
+## Roadmap
+
+Plans for the next versions are in issue [#33](https://github.com/GulomovCreative/modxNotes/issues/33).
+
+## Development
+
+The Docker setup runs MODX 2.8 and MODX 3 on MySQL 8, see [docker/README.md](docker/README.md) for details. The main commands:
+
+```bash
+cp .env.example .env    # ports, manager login, your UID/GID; optional
+docker compose up -d    # MODX 2.8 at http://localhost:8023/manager/, MODX 3 at http://localhost:8033/manager/
+docker/package.sh       # build the package with PKG_DIST=1 and install it on both sites in place of the sources
+docker compose down     # stop; add -v to remove the sites and the database too
+```
+
+After `docker/package.sh`, edits in the repository do not show on the sites until you link the sources again with `docker compose restart modx2 modx3`.
+
+The change history is in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[GPL v2](LICENSE)
