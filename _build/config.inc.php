@@ -1,11 +1,15 @@
 <?php
 
 if (!defined('MODX_CORE_PATH')) {
-    $path = dirname(__FILE__);
-    while (!file_exists($path . '/core/config/config.inc.php') && (strlen($path) > 1)) {
-        $path = dirname($path);
+    if (getenv('MODX_CORE_PATH')) {
+        define('MODX_CORE_PATH', rtrim(getenv('MODX_CORE_PATH'), '/') . '/');
+    } else {
+        $path = dirname(__FILE__);
+        while (!file_exists($path . '/core/config/config.inc.php') && (strlen($path) > 1)) {
+            $path = dirname($path);
+        }
+        define('MODX_CORE_PATH', $path . '/core/');
     }
-    define('MODX_CORE_PATH', $path . '/core/');
 }
 
 return [
@@ -13,8 +17,15 @@ return [
     'name_lower' => 'modxnotes',
     'version' => '1.2.2',
     'release' => 'pl',
+    // PKG_DIST=1: release build into _packages/, not installed, without _-prefixed dev resolvers
+    'dist' => (bool)getenv('PKG_DIST'),
     // Install package to site right after build
-    'install' => true,
+    'install' => !getenv('PKG_DIST'),
+    // упрощение: классы модели генерируются из схемы при каждой сборке, потому что в репозитории их нет;
+    // выключить по умолчанию, когда #18 добавит сгенерированные классы в репозиторий
+    'regenerate_model' => true,
+    // Run "bun run build" when the repository has package.json
+    'build_assets' => true,
     // Which elements should be updated on package upgrade
     'update' => [
         'chunks' => true,
@@ -24,7 +35,6 @@ return [
     ],
     // Which elements should be static by default
     'static' => [
-        'plugins' => false,
         'snippets' => false,
         'chunks' => false,
     ],
