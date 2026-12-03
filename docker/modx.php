@@ -51,8 +51,8 @@ switch (isset($argv[1]) ? $argv[1] : '') {
     case 'link':
         $model = MODX_CORE_PATH . 'components/modxnotes/model/';
         if (!$modx3) {
-            // The model is not in git. xPDO 2 classes load on MODX 3 as well,
-            // so they are generated on modx2 only.
+            // Keep the model in git in step with the schema. xPDO 2 classes
+            // load on MODX 3 as well, so they are generated on modx2 only.
             $schema = $model . 'schema/modxnotes.mysql.schema.xml';
             if (!$modx->getManager()->getGenerator()->parseSchema($schema, $model)) {
                 fail('Could not generate the model from the schema.');

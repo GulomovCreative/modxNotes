@@ -21,9 +21,9 @@ return [
     'dist' => (bool)getenv('PKG_DIST'),
     // Install package to site right after build
     'install' => !getenv('PKG_DIST'),
-    // упрощение: классы модели генерируются из схемы при каждой сборке, потому что в репозитории их нет;
-    // выключить по умолчанию, когда #18 добавит сгенерированные классы в репозиторий
-    'regenerate_model' => true,
+    // The model classes are in git in xPDO 2 format, which MODX 3 loads too. Regenerate them on MODX 2 only:
+    // the MODX 3 generator writes PSR-4 classes that MODX 2 cannot load
+    'regenerate_model' => false,
     // Run "bun run build" when the repository has package.json
     'build_assets' => true,
     // Which elements should be updated on package upgrade

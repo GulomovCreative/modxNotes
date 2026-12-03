@@ -2,7 +2,5 @@
 config.core.php
 _packages
 .env
-# generated from the schema by the stand and by _build/build.php
-core/components/modxnotes/model/modxnotes/
 composer.lock
 vendor/
