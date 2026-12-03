@@ -1,6 +1,6 @@
 <?php
 /**
- * Russian permissions Lexicon Entries for modxNotes
+ * English permissions Lexicon Entries for modxNotes
  *
  * @package modxNotes
  * @subpackage lexicon
