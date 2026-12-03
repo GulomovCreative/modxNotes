@@ -4,17 +4,22 @@
 
 [![LICENSE](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](./LICENSE) [![Contributors](https://img.shields.io/github/contributors/gulomovcreative/modxnotes.svg)](https://github.com/gulomovcreative/modxnotes/graphs/contributors)
 
-Notes in the MODX Revolution manager. The notes page is written in plain JavaScript without ExtJS components. The `modxNotes` snippet outputs notes on the site.
+Notes in the MODX Revolution manager. The notes page is written in Svelte without ExtJS components and follows the light and dark theme of MODX 3. The `modxNotes` snippet outputs notes on the site.
+
+![The notes page in MODX 3, light theme](.github/screenshot-light.png)
+
+![The notes page in MODX 3, dark theme](.github/screenshot-dark.png)
 
 ## Features
 
 - A "modxNotes" page under the Extras menu. Notes are shown as cards with a title and a description.
-- There is no Save button. A new note is saved when its field loses focus, and changes to an existing note are saved a second after you stop typing.
+- There is no Save button. A note is saved a second after you stop typing, or right away when you leave the card. A new note is created at that moment.
 - A title or a text is enough, and titles may repeat. An empty note is not saved.
 - Four card colors: white, green, yellow and red.
 - Drag and drop to reorder notes.
 - A note can be disabled. A disabled note stays in the manager, but the snippet skips it.
-- Each card shows the author, linked to their profile, and the creation date in the format from the `modxnotes_date_format` setting.
+- Each card shows the author, linked to their profile, and the creation date in the manager language. Notes of the last day show a relative time ("5 minutes ago"), with the full date in the tooltip.
+- In the dark theme of MODX 3 the notes have their own palette.
 - Deleting a note asks for confirmation.
 - The list loads 12 notes at a time as you scroll.
 - Permissions to view, change and remove notes; the policy for the Administrator group comes with the package.
@@ -82,13 +87,9 @@ Dates are in the MODX time zone, shifted by the `server_offset_time` system sett
 
 Since 1.2.2 the snippet escapes string fields before passing them to the chunk: HTML characters become entities, and `[` and `]` become `&#91;` and `&#93;`, so MODX tags in a note's text are not executed on the site. Do not add `:htmlent` in your own chunk, or the text gets escaped twice.
 
-## System setting
+## System settings
 
-| Key | Default | Description |
-|---|---|---|
-| `modxnotes_date_format` | `%d.%m.%Y %H:%M` | Format of the creation date on cards in the manager, in `strftime` syntax. Does not affect the snippet output. |
-
-In 1.2.1 the setting was in the `modextra_main` area. Since 1.2.2 it is in the "General" area (`modxnotes_main`). Upgrading from 1.2.1 to 1.2.2 moves the area and keeps the value.
+The package has no settings of its own. Before 2.1.0 the `modxnotes_date_format` setting set the date format on cards in `strftime` syntax. Now the date follows the manager language (`manager_language`), and the upgrade removes the setting.
 
 ## Events
 
@@ -169,6 +170,17 @@ docker compose down     # stop; add -v to remove the sites and the database too
 ```
 
 After `docker/package.sh`, edits in the repository do not show on the sites until you link the sources again with `docker compose restart modx2 modx3`.
+
+The notes page is built from `src/` (Svelte 5, TypeScript, Vite) with [bun](https://bun.sh):
+
+```bash
+bun install
+bun run dev     # Vite dev server on http://localhost:5173/, the page loads its code with MODXNOTES_DEV_URL
+bun run check   # svelte-check and tests
+bun run build   # bundle in assets/components/modxnotes/mgr/
+```
+
+The bundle is in git and goes into the package as is, so a site needs neither Node nor bun. After editing `src/`, run `bun run build` and commit `assets/components/modxnotes/mgr/` with the sources: CI rebuilds the bundle and fails if it differs from the committed one. To connect the stand to the dev server, see [docker/README.md](docker/README.md#страница-заметок-с-vite) (in Russian).
 
 The model classes live in `core/components/modxnotes/model/modxnotes/` in xPDO 2 format, which both MODX versions read. Generate them on MODX 2 only: the MODX 3 generator writes PSR-4 classes that MODX 2 cannot load. The Docker setup does this on every start of `modx2`, so after changing the schema restart it and commit the changed model files.
 

@@ -4,3 +4,4 @@ _packages
 .env
 composer.lock
 vendor/
+node_modules

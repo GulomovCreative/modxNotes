@@ -55,8 +55,9 @@ for site in "$@"; do
             errors="$(docker compose exec -T "$site" cat "$log")"
             errors="$(grep -v 'login.class.php : [0-9]*) PHP warning: Undefined array key "HTTP_ACCEPT_LANGUAGE"' <<<"$errors" || true)"
             # Uninstalling the policy template removes its permissions and policies with it, and then xPDO
-            # warns that they are gone when it comes to them as related objects. Drops such entries whole.
-            errors="$(awk '/^\[20[0-9][0-9]-/ { skip = /\(WARN .* Skipping modAccess(Permission|Policy) object \(data object does not exist/ } !skip' <<<"$errors")"
+            # warns that they are gone when it comes to them as related objects. The same for modxnotes_date_format
+            # of 1.2.2-pl, which the upgrade to 2.1 removes (#29). Drops such entries whole.
+            errors="$(awk '/^\[20[0-9][0-9]-/ { skip = /\(WARN .* Skipping (modAccess(Permission|Policy)|modSystemSetting) object \(data object does not exist/ } !skip' <<<"$errors")"
             if [ -n "${1:-}" ]; then
                 errors="$(grep -v "$1" <<<"$errors" || true)"
             fi

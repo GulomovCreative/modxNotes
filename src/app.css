@@ -1,0 +1,71 @@
+/* Colors of the page and of the palette (modxNotesItem::COLORS): --mn-<color>, white is --mn-white */
+#modxnotes-app {
+  --mn-white: #fff;
+  --mn-green: #a7ffeb;
+  --mn-yellow: #ffc629;
+  --mn-red: #f28b82;
+  --mn-ink: #1f2328;
+  --mn-mute: rgb(0 0 0 / .45);
+  --mn-line: rgb(0 0 0 / .1);
+  --mn-danger: #be0000;
+  --mn-shadow: 0 30px 20px -30px rgb(0 0 0 / .2);
+
+  display: block;
+  padding: 20px 15px 100px;
+  color: var(--mn-ink);
+}
+
+/* The dark theme of MODX 3 sets data-theme="dark" on <html> */
+html[data-theme='dark'] #modxnotes-app {
+  --mn-white: #2b2d31;
+  --mn-green: #1d4b43;
+  --mn-yellow: #5a4810;
+  --mn-red: #5c2b29;
+  --mn-ink: #e8eaed;
+  --mn-mute: rgb(255 255 255 / .5);
+  --mn-line: rgb(255 255 255 / .14);
+  --mn-danger: #e5534b;
+  --mn-shadow: 0 30px 20px -30px rgb(0 0 0 / .7);
+
+  color-scheme: dark;
+}
+
+.modxnotes__title {
+  margin: 0 0 20px;
+  color: inherit;
+}
+
+.modxnotes__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+  transition: opacity .2s ease;
+}
+
+.modxnotes__grid[aria-busy='true'] {
+  opacity: .5;
+}
+
+/* The note being edited stands out */
+.modxnotes__grid:has(.note--editing) > :not(.note--editing) {
+  opacity: .5;
+}
+
+.modxnotes__add {
+  box-sizing: border-box;
+  height: 400px;
+  margin: 0;
+  border: 3px solid var(--mn-line);
+  border-radius: 1rem;
+  background: none;
+  color: var(--mn-line);
+  font-size: 4rem;
+  cursor: pointer;
+  transition: border-color .2s ease, color .2s ease;
+}
+
+.modxnotes__add:hover,
+.modxnotes__add:focus-visible {
+  border-color: var(--mn-mute);
+  color: var(--mn-mute);
+}

@@ -45,6 +45,17 @@ jobs:
       - name: The tag names the version
         run: php _build/ci/version.php "$TAG"
 
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Build the notes page
+        # build.php runs on the site of the stand, which has no bun (build_assets is off),
+        # so the bundle in assets/components/modxnotes/mgr/ is built here from src/.
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
       - name: Start MODX 2.8.6 and MySQL 8
         run: HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up -d --wait modx2
 
