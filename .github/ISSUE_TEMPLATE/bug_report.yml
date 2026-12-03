@@ -23,10 +23,9 @@ body:
     attributes:
       label: Шаги
       placeholder: |
-        1. Открыть «Приложения» → «modxNotes»
+        1. Открыть «Пакеты» → «modxNotes»
         2. Перетащить третью заметку на место первой
         3. Перезагрузить страницу
-      render: markdown
     validations:
       required: true
   - type: input

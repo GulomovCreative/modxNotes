@@ -4,12 +4,12 @@
 
 [![LICENSE](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](./LICENSE) [![Contributors](https://img.shields.io/github/contributors/gulomovcreative/modxnotes.svg)](https://github.com/gulomovcreative/modxnotes/graphs/contributors)
 
-Notes in the MODX Revolution manager. The notes page is written in plain JavaScript without ExtJS. The `modxNotes` snippet outputs notes on the site.
+Notes in the MODX Revolution manager. The notes page is written in plain JavaScript without ExtJS components. The `modxNotes` snippet outputs notes on the site.
 
 ## Features
 
 - A "modxNotes" page under the Extras menu. Notes are shown as cards with a title and a description.
-- A note saves itself as you type. There is no Save button.
+- There is no Save button. A new note is saved when its field loses focus, and changes to an existing note are saved a second after you stop typing.
 - The title is required and must differ from the titles of other notes.
 - Four card colors: white, green, yellow and red.
 - Drag and drop to reorder notes.
@@ -30,9 +30,11 @@ Notes in the MODX Revolution manager. The notes page is written in plain JavaScr
 
 The package is not yet in the extras catalogs or in GitHub Releases, so you build it from source.
 
-1. Clone the repository into any folder inside the root of a MODX 2.x site.
-2. Run `php _build/build.php`. The script finds the site's `core/config/config.inc.php`, builds `core/packages/modxnotes-<version>.transport.zip` and installs the package right away.
-3. To install it on another site, put that zip into its `core/packages/` and click "Search Locally for Packages" in the Installer.
+1. Clone the repository into a folder inside the root of a local or test copy of a MODX 2.x site. Do not use `Extras/modxNotes/`: on install the package replaces `core/components/modxnotes` and `assets/components/modxnotes` in that folder with symlinks.
+2. Run `php _build/build.php`. The script finds the site's `core/config/config.inc.php`, builds `core/packages/modxnotes-<version>.transport.zip` and installs the package on that site right away.
+3. To install it on a production site, put that zip into its `core/packages/` and click "Search Locally for Packages" in the Installer.
+
+Do not keep the source folder on a production site: `_build/build.php` does not check authorization, so anyone who opens it in a browser can rebuild and reinstall the package.
 
 After installation the notes are under Extras → modxNotes.
 
@@ -65,7 +67,7 @@ Since 1.2.2 the snippet escapes string fields before passing them to the chunk: 
 |---|---|---|
 | `modxnotes_date_format` | `%d.%m.%Y %H:%M` | Format of the creation date on cards in the manager, in `strftime` syntax. Does not affect the snippet output. |
 
-In 1.2.1 the setting was in the `modextra_main` area. Since 1.2.2 it is in the "General" area (`modxnotes_main`). Upgrading the package moves the area and keeps the value.
+In 1.2.1 the setting was in the `modextra_main` area. Since 1.2.2 it is in the "General" area (`modxnotes_main`). Upgrading from 1.2.1 to 1.2.2 moves the area and keeps the value.
 
 ## Events
 
@@ -83,6 +85,8 @@ The package registers six events. Attach a plugin to them and it runs when notes
 Every event gets `$object`, the note object (`modxNotesItem`). On creation and on text changes MODX also passes `$mode` (`new` or `upd`), `$id` and `$modxNotesItem`, plus `$data` with the note fields in the `Before` events.
 
 Only `mnOnBeforeCreateNote`, and `mnOnBeforeUpdateNote` on text changes, can cancel the action. The plugin does it by calling `$modx->event->output('Reason')`: the note is not saved, and the message comes back in the connector response. The notes page does not display such messages. On color changes, enabling, disabling, drag and drop and removal the plugin's output is ignored.
+
+While you edit the text, `mnOnBeforeUpdateNote` and `mnOnUpdateNote` fire on every autosave, that is, after each pause in typing.
 
 On drag and drop the events fire once, for the dragged note. The other notes get renumbered without events.
 
