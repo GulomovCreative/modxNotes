@@ -173,7 +173,9 @@ modxNotes.Utils = {
                         title: _('modxnotes_item_created_at') + ': ' + this.formatDate(data.created_at)
                     }, this.formatDate(data.created_at));
 
-                el.append(user, created_at);
+                // автор удалён — ссылку на профиль не показываем
+                if (data.user) el.append(user);
+                el.append(created_at);
         }
 
         return el;
