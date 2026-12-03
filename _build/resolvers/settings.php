@@ -11,17 +11,12 @@ if (is_file(MODX_CORE_PATH . 'components/modxnotes/model/modxnotes/compat.inc.ph
 if ($transport->xpdo && $options[xPDOTransport::PACKAGE_ACTION] == xPDOTransport::ACTION_UPGRADE) {
     $modx =& $transport->xpdo;
 
-    // До 1.2.2 настройка создавалась в чужой области; переносим только область, чтобы не сбросить значение
+    // Since 2.1.0 the date follows the manager language, modxnotes_date_format of 1.x and 2.0 is not used (#29)
+    $prefix = class_exists('MODX\Revolution\modX') ? 'MODX\Revolution\\' : '';
     /** @var modSystemSetting $setting */
-    $setting = $modx->getObject('modSystemSetting', [
-        'key' => 'modxnotes_date_format',
-        'area' => 'modextra_main',
-    ]);
-    if ($setting) {
-        $setting->set('area', 'modxnotes_main');
-        if (!$setting->save()) {
-            $modx->log(modX::LOG_LEVEL_ERROR, 'Could not move modxnotes_date_format to area modxnotes_main');
-        }
+    $setting = $modx->getObject($prefix . 'modSystemSetting', ['key' => 'modxnotes_date_format']);
+    if ($setting && !$setting->remove()) {
+        $modx->log(modX::LOG_LEVEL_ERROR, 'Could not remove the setting modxnotes_date_format');
     }
 }
 

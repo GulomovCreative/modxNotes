@@ -216,7 +216,7 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         })->call($modx);
 
         check($modx->getCount($prefix . 'modMenu', ['text' => 'modxnotes', 'namespace' => 'modxnotes', 'permissions' => 'modxnotes_view']) === 1, 'menu installed, needs modxnotes_view');
-        check($modx->getCount($prefix . 'modSystemSetting', ['key' => 'modxnotes_date_format']) === 1, 'setting installed');
+        check($modx->getCount($prefix . 'modSystemSetting', ['key' => 'modxnotes_date_format']) === 0, 'the upgrade removed modxnotes_date_format of 1.2.2-pl');
         check($modx->getCount($prefix . 'modEvent', ['name:LIKE' => 'mnOn%']) === 6, 'events installed');
         $permissions = ['modxnotes_view', 'modxnotes_save', 'modxnotes_remove', 'modxnotes_view_all'];
         $template = $modx->getObject($prefix . 'modAccessPolicyTemplate', ['name' => 'modxNotes']);
