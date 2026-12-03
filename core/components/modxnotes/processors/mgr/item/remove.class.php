@@ -19,7 +19,7 @@ class modxNotesItemRemoveProcessor extends modObjectProcessor
             return $this->failure($this->modx->lexicon('access_denied'));
         }
 
-        $id = $this->modx->fromJSON($this->getProperty('id'));
+        $id = json_decode((string)$this->getProperty('id'), true);
         if (empty($id)) {
             return $this->failure($this->modx->lexicon('modxnotes_item_err_ns'));
         }

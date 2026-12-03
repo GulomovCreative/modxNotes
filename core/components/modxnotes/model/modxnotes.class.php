@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/modxnotes/compat.inc.php';
+
 class modxNotes
 {
     // Must match the version in _build/config.inc.php, _build/ci/version.php checks it
@@ -7,6 +9,8 @@ class modxNotes
 
     /** @var modX $modx */
     public $modx;
+    /** @var array $config */
+    public $config = [];
 
 
     /**

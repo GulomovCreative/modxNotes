@@ -1,11 +1,8 @@
 <?php
 /** @var modX $modx */
 /** @var array $scriptProperties */
-/** @var modxNotes $modxNotes */
-$modxNotes = $modx->getService('modxNotes', 'modxnotes', MODX_CORE_PATH . 'components/modxnotes/model/', $scriptProperties);
-if (!$modxNotes) {
-    return 'Could not load modxNotes class!';
-}
+require_once MODX_CORE_PATH . 'components/modxnotes/model/modxnotes.class.php';
+$modxNotes = new modxNotes($modx, $scriptProperties);
 
 // Do your snippet code here. This demo grabs 5 items from our custom table.
 $tpl = $modx->getOption('tpl', $scriptProperties, 'tpl.modxNotes.item');

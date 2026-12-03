@@ -22,13 +22,13 @@ Notes in the MODX Revolution manager. The notes page is written in plain JavaScr
 
 ## Requirements
 
-- MODX Revolution 2.x. Version 1.x does not support MODX 3.
-- MySQL. Since MySQL 8.0.2 `rank` is a reserved word, and version 1.2.1 breaks note ordering there: new notes all get the same position, drag and drop does not renumber the list, and the snippet sorted by `rank` outputs nothing. Fixed in 1.2.2.
-- Whatever PHP version your MODX 2.x supports.
+- MODX Revolution 2.8 or MODX 3. MODX 3 is supported from 2.0.0, versions 1.x run on MODX 2.x only.
+- PHP 7.4–8.4.
+- MySQL 5.7 or newer, or MariaDB 10.3 or newer. Since MySQL 8.0.2 `rank` is a reserved word, and version 1.2.1 breaks note ordering there: new notes all get the same position, drag and drop does not renumber the list, and the snippet sorted by `rank` outputs nothing. Fixed in 1.2.2.
 
 ## Installation
 
-The package is not yet in the extras catalogs or in GitHub Releases, so you build it from source. The build needs a working MODX 2.x site: the script loads its core and connects to its database.
+The package is not yet in the extras catalogs or in GitHub Releases, so you build it from source. The build needs a working MODX 2.x site: the script loads its core and connects to its database. A package built on MODX 2.x installs on both MODX 2.8 and MODX 3.
 
 ```bash
 git clone https://github.com/GulomovCreative/modxNotes.git
@@ -114,6 +114,10 @@ docker compose down     # stop; add -v to remove the sites and the database too
 ```
 
 After `docker/package.sh`, edits in the repository do not show on the sites until you link the sources again with `docker compose restart modx2 modx3`.
+
+The model classes live in `core/components/modxnotes/model/modxnotes/` in xPDO 2 format, which both MODX versions read. Generate them on MODX 2 only: the MODX 3 generator writes PSR-4 classes that MODX 2 cannot load. The Docker setup does this on every start of `modx2`, so after changing the schema restart it and commit the changed model files.
+
+The code uses MODX 2 class names. On MODX 3 they are declared by `core/components/modxnotes/model/modxnotes/compat.inc.php`. If the code needs another MODX class, add it there.
 
 The change history is in [CHANGELOG.md](CHANGELOG.md).
 
