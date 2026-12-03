@@ -28,15 +28,19 @@ Notes in the MODX Revolution manager. The notes page is written in plain JavaScr
 
 ## Installation
 
-The package is not yet in the extras catalogs or in GitHub Releases, so you build it from source.
+The package is not yet in the extras catalogs or in GitHub Releases, so you build it from source. The build needs a working MODX 2.x site: the script loads its core and connects to its database.
 
-1. Clone the repository into a folder inside the root of a local or test copy of a MODX 2.x site. Do not use `Extras/modxNotes/`: on install the package replaces `core/components/modxnotes` and `assets/components/modxnotes` in that folder with symlinks.
-2. Run `php _build/build.php`. The script finds the site's `core/config/config.inc.php`, builds `core/packages/modxnotes-<version>.transport.zip` and installs the package on that site right away.
-3. To install it on a production site, put that zip into its `core/packages/` and click "Search Locally for Packages" in the Installer.
+```bash
+git clone https://github.com/GulomovCreative/modxNotes.git
+cd modxNotes
+MODX_CORE_PATH=/path/to/site/core/ PKG_DIST=1 php _build/build.php
+```
 
-Do not keep the source folder on a production site: `_build/build.php` does not check authorization, so anyone who opens it in a browser can rebuild and reinstall the package.
+With `PKG_DIST=1` the script puts `modxnotes-<version>.transport.zip` into the repository's `_packages/` folder and installs nothing. To install the package, put the zip into `core/packages/` of the target site and click "Search Locally for Packages" in the Installer. After installation the notes are under Extras → modxNotes.
 
-After installation the notes are under Extras → modxNotes.
+Without `PKG_DIST` the script installs the package on the site it builds on right away. That build is for development: it includes the `_build/resolvers/_symlinks.php` resolver, which replaces the component folders in the site's `Extras/modxNotes/` with symlinks if that folder exists.
+
+If `MODX_CORE_PATH` is not set, the script looks for `core/config/config.inc.php` in the folders above the repository. Keep the repository outside the site root: `_build/build.php` does not check authorization, so anyone can run it from a browser.
 
 ## The modxNotes snippet
 
@@ -100,7 +104,16 @@ Plans for the next versions are in issue [#33](https://github.com/GulomovCreativ
 
 ## Development
 
-The local Docker setup with MODX 2.8 and MODX 3 is described in [docker/README.md](docker/README.md). The change history is in [CHANGELOG.md](CHANGELOG.md).
+The Docker setup runs MODX 2.8 and MODX 3 on MySQL 8, see [docker/README.md](docker/README.md) for details. The main commands:
+
+```bash
+cp .env.example .env    # ports and manager login, optional
+docker compose up -d    # MODX 2.8 at http://localhost:8023/manager/, MODX 3 at http://localhost:8033/manager/
+docker/package.sh       # build the package with PKG_DIST=1 and install it on both sites
+docker compose down     # stop; add -v to remove the sites and the database too
+```
+
+The change history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
