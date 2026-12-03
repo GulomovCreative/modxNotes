@@ -99,8 +99,13 @@ class modxNotesPackage
         $manager = $this->modx->getManager();
         /** @var xPDOGenerator $generator */
         $generator = $manager->getGenerator();
-        if (!$generator->parseSchema($model_file, $this->config['core'] . 'model/')) {
-            $this->fail('Could not generate the model from ' . $model_file);
+        $generator->parseSchema($model_file, $this->config['core'] . 'model/');
+        // parseSchema() returns true even when it could not write the files, so check the maps it should have made
+        foreach (simplexml_load_file($model_file)->object as $object) {
+            $map = $this->config['core'] . 'model/' . $this->config['name_lower'] . '/mysql/' . strtolower($object['class']) . '.map.inc.php';
+            if (!is_file($map)) {
+                $this->fail("Could not generate the model from {$model_file}: {$map} is missing");
+            }
         }
         $this->modx->log(modX::LOG_LEVEL_INFO, 'Model updated');
     }
