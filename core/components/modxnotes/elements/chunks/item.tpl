@@ -1,3 +1,3 @@
 <ul>
-    <li>[[+name]]<br><small>[[+description]]</small></li>
+    <li>[[+name:htmlent]]<br><small>[[+description:htmlent]]</small></li>
 </ul>
