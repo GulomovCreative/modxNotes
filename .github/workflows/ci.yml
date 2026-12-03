@@ -53,6 +53,36 @@ jobs:
       - name: Version
         run: php _build/ci/version.php
 
+  frontend:
+    name: Notes page
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      - name: svelte-check and tests
+        run: bun run check
+
+      - run: bun run build
+
+      - name: The committed bundle is the build of src/
+        # The package takes assets/components/modxnotes/mgr/ from git: rebuild and commit it with src/.
+        run: |
+          changes="$(git status --porcelain -- assets/components/modxnotes/mgr)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::assets/components/modxnotes/mgr/ differs from bun run build: run it and commit the result"
+            exit 1
+          fi
+
   smoke:
     name: Smoke on MODX ${{ matrix.modx }} / PHP ${{ matrix.php }}
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository

@@ -28,6 +28,8 @@ x-modx-env: &modx-env
   MODX_ADMIN_PASSWORD: ${MODX_ADMIN_PASSWORD:-modxnotes-dev}
   HOST_UID: ${HOST_UID:-1000}
   HOST_GID: ${HOST_GID:-1000}
+  # Vite dev server for the notes page, see docker/README.md. Empty: the bundle.
+  MODXNOTES_DEV_URL: ${MODXNOTES_DEV_URL:-}
 
 services:
   db:
