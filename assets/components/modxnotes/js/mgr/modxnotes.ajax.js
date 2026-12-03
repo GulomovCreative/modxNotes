@@ -8,13 +8,9 @@ modxNotes.Ajax = function(action, data, form, reload = false) {
         HTTP_MODAUTH: modxNotes.config.http_modauth,
     };
 
-    var query = [];
     var data = Object.assign(defaultParams, data);
-    for (var i in data) {
-        query.push(i + '=' + data[i]);
-    }
     var xhr = new XMLHttpRequest();
-    xhr.open('GET', modxNotes.config.connectorUrl + '?' + query.join('&'));
+    xhr.open('POST', modxNotes.config.connectorUrl);
     xhr.onreadystatechange = function() {
         if (xhr.readyState == 4 && xhr.status == 200) {
             try {
@@ -103,5 +99,6 @@ modxNotes.Ajax = function(action, data, form, reload = false) {
             modxNotes.loading = false;
         }
     }
-    xhr.send();
+    // URLSearchParams кодирует значения и сам ставит Content-Type application/x-www-form-urlencoded
+    xhr.send(new URLSearchParams(data));
 }
