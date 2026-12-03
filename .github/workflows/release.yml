@@ -1,0 +1,71 @@
+name: Release
+
+# A published release vX.Y.Z-pl gets the package built on MODX 2.8.6 with
+# MySQL 8 (the modx2 site of the stand) and, if its description is empty,
+# notes from the commit history since the previous tag (cliff.toml).
+
+on:
+  release:
+    types: [published]
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The notes need the history back to the previous tag.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: none
+
+      - name: The tag names the version
+        run: php _build/ci/version.php "$TAG"
+
+      - name: Start MODX 2.8.6 and MySQL 8
+        run: HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up -d --wait modx2
+
+      - name: Build the package
+        id: build
+        run: echo "zip=$(_build/ci/build.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Write the notes
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --current --strip all
+        env:
+          OUTPUT: _packages/notes.md
+
+      - name: Attach the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ steps.build.outputs.zip }}
+        run: |
+          # Notes written by hand stay.
+          if [ -z "$(gh release view "$TAG" --json body --jq .body)" ] && grep -q '[^[:space:]]' _packages/notes.md; then
+            gh release edit "$TAG" --notes-file _packages/notes.md
+          fi
+          gh release upload "$TAG" "$ZIP" --clobber
+
+      - name: Logs of the stand
+        if: failure()
+        run: docker compose logs --no-color
