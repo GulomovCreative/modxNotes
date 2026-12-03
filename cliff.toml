@@ -1,0 +1,32 @@
+# Release notes from the commit history (https://git-cliff.org), used by
+# .github/workflows/release.yml. The commits are in Russian and not
+# conventional, so the notes are one list of commit subjects. A subject usually
+# ends with the pull request, sometimes after the issue, e.g.
+# "Стенд Docker: MODX 2.8 и 3 (#22) (#47)", and GitHub turns those into links.
+
+[changelog]
+header = ""
+body = """
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group }}
+{% for commit in commits %}
+- {{ commit.message | split(pat="\n") | first | trim }}
+{%- endfor %}
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = false
+filter_unconventional = false
+split_commits = false
+# The same tags as _build/ci/version.php accepts: X.Y.Z-pl with or without "v".
+tag_pattern = "^v?[0-9]"
+sort_commits = "oldest"
+commit_parsers = [
+  # Version bumps and dependency updates are not changes of the extra.
+  { message = "^[0-9.]+-[a-z]+[0-9]* Release", skip = true },
+  { message = "^Bump ", skip = true },
+  { message = ".*", group = "Изменения" },
+]

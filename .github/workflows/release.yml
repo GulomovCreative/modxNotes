@@ -1,0 +1,99 @@
+name: Release
+
+# A published release vX.Y.Z-pl gets the package built on MODX 2.8.6 with
+# MySQL 8 (the modx2 site of the stand) after the smoke test passed on it,
+# and, if its description is empty, notes from the commit history since the
+# previous tag (cliff.toml).
+
+on:
+  release:
+    types: [published]
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+
+# The build runs third-party code (the MODX release, actions), so it gets a
+# read-only token; only the publish job may write to the release.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail: a failing command in a pipe fails the step.
+    shell: bash
+
+env:
+  TAG: ${{ github.event.release.tag_name }}
+
+jobs:
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The notes need the history back to the previous tag.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: none
+
+      - name: The tag names the version
+        run: php _build/ci/version.php "$TAG"
+
+      - name: Start MODX 2.8.6 and MySQL 8
+        run: HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up -d --wait modx2
+
+      - name: Build the package and smoke test it
+        # The zip stays in _packages/.
+        run: _build/ci/smoke.sh modx2
+
+      - name: Write the notes
+        # The notes are optional: without them the release still gets the package.
+        continue-on-error: true
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --current --strip all
+        env:
+          OUTPUT: _packages/notes.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: _packages/
+          if-no-files-found: error
+
+      - name: Logs of the stand
+        if: failure()
+        run: docker compose logs --no-color
+
+  publish:
+    name: Publish
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: _packages
+
+      - name: Attach the package
+        run: gh release upload "$TAG" _packages/*.transport.zip --clobber
+
+      - name: Write the notes into an empty description
+        run: |
+          body="$(gh release view "$TAG" --json body --jq .body)"
+          # Notes written by hand stay.
+          if [ -z "$body" ] && [ -f _packages/notes.md ] && grep -q '[^[:space:]]' _packages/notes.md; then
+            gh release edit "$TAG" --notes-file _packages/notes.md
+          fi

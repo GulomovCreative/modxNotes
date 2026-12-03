@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail: a failing command in a pipe fails the step.
+    shell: bash
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    # A pull request from a branch of this repository is checked by its push already.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+
+      - name: php -l
+        run: |
+          # php -l names the broken file on stdout; show only those lines.
+          find . -name '*.php' -not -path './.git/*' -not -path './vendor/*' -print0 \
+            | xargs -0 -n1 php -l | { grep -v '^No syntax errors' || true; }
+
+      - name: PHP version and extensions from composer.json
+        # No dependencies: install only checks the platform requirements.
+        run: |
+          composer validate --strict
+          composer install --no-interaction --no-progress
+
+      - name: Version
+        run: php _build/ci/version.php
+
+  smoke:
+    name: Smoke on MODX ${{ matrix.modx }} / PHP ${{ matrix.php }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The sites of the stand in compose.yml, both on MySQL 8.0.
+        include:
+          - site: modx2
+            modx: 2.8.6
+            php: '7.4'
+          - site: modx3
+            modx: 3.2.4
+            php: '8.3'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Start the stand
+        # The sites write the model and the package into the checkout as this user.
+        run: HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up -d --wait "${{ matrix.site }}"
+
+      - name: Install, processors, snippet, uninstall
+        run: _build/ci/smoke.sh "${{ matrix.site }}"
+
+      - name: Logs of the stand
+        if: failure()
+        run: docker compose logs --no-color
