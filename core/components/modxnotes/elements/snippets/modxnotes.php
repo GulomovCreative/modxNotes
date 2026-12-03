@@ -29,8 +29,15 @@ $items = $modx->getIterator('modxNotesItem', $c);
 $list = [];
 /** @var modxNotesItem $item */
 foreach ($items as $item) {
-    // MODX parses tags inside a placeholder value before output filters, so brackets are escaped here
-    $list[] = $modx->getChunk($tpl, str_replace(['[', ']'], ['&#91;', '&#93;'], $item->toArray()));
+    // MODX parses tags inside a placeholder value before output filters, so values are escaped here
+    $fields = array_map(function ($value) {
+        if (!is_string($value)) {
+            return $value;
+        }
+
+        return str_replace(['[', ']'], ['&#91;', '&#93;'], htmlspecialchars($value, ENT_QUOTES, 'UTF-8'));
+    }, $item->toArray());
+    $list[] = $modx->getChunk($tpl, $fields);
 }
 
 // Output
