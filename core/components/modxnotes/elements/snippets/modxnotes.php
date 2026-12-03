@@ -8,25 +8,37 @@ if (!$modxNotes) {
 }
 
 // Do your snippet code here. This demo grabs 5 items from our custom table.
-$tpl = $modx->getOption('tpl', $scriptProperties, 'Item');
+$tpl = $modx->getOption('tpl', $scriptProperties, 'tpl.modxNotes.item');
 $sortby = $modx->getOption('sortby', $scriptProperties, 'rank');
-$sortdir = $modx->getOption('sortbir', $scriptProperties, 'ASC');
+if (!array_key_exists($sortby, $modx->getFields('modxNotesItem'))) {
+    $sortby = 'rank';
+}
+$sortdir = strtoupper($modx->getOption('sortdir', $scriptProperties, 'ASC')) === 'DESC' ? 'DESC' : 'ASC';
 $limit = $modx->getOption('limit', $scriptProperties, 5);
 $outputSeparator = $modx->getOption('outputSeparator', $scriptProperties, "\n");
 $toPlaceholder = $modx->getOption('toPlaceholder', $scriptProperties, false);
 
 // Build query
 $c = $modx->newQuery('modxNotesItem');
-$c->sortby($sortby, $sortdir);
+$c->sortby($modx->escape($sortby), $sortdir);
 $c->where(['active' => 1]);
 $c->limit($limit);
 $items = $modx->getIterator('modxNotesItem', $c);
 
 // Iterate through items
 $list = [];
+$charset = $modx->getOption('modx_charset', null, 'UTF-8');
 /** @var modxNotesItem $item */
 foreach ($items as $item) {
-    $list[] = $modx->getChunk($tpl, $item->toArray());
+    // MODX parses tags inside a placeholder value before output filters, so values are escaped here
+    $fields = array_map(function ($value) use ($charset) {
+        if (!is_string($value)) {
+            return $value;
+        }
+
+        return str_replace(['[', ']'], ['&#91;', '&#93;'], htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, $charset));
+    }, $item->toArray());
+    $list[] = $modx->getChunk($tpl, $fields);
 }
 
 // Output
