@@ -1,5 +1,15 @@
 Changelog for modxNotes.
 
+1.2.2-pl
+==============
+- Fixed note text being cut after &, # and +: requests are now sent by POST and encoded
+- Fixed the notes list failing to load when the author of a note was deleted
+- Fixed SQL errors on MySQL 8.0.2+ caused by the reserved word rank
+- Fixed a fatal error when dragging a note onto a note that no longer exists; sorting now checks permissions and runs in a transaction
+- Snippet modxNotes: sortdir works, sortby accepts only note fields, values are escaped so MODX tags in notes are not parsed
+- System setting modxnotes_date_format moved to its own area, the value is kept on upgrade
+- Link to the note author respects a renamed manager folder
+
 1.2.1-pl
 ==============
 - Added responsivity to columns
