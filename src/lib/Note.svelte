@@ -56,7 +56,10 @@
         const { id, created_at, user_id, active } = response.object
         Object.assign(item, { id, created_at, user_id, active, user: config.username })
         if (removed) {
-          await request('mgr/item/remove', { id })
+          // Without modxnotes_remove the server refuses: the note stays and shows after a reload
+          if (can.remove) {
+            await request('mgr/item/remove', { id })
+          }
         } else {
           oncreate()
         }
@@ -99,8 +102,15 @@
     if (!note.id) {
       removed = true
       onremove()
-    } else if (await request('mgr/item/remove', { id: note.id })) {
-      removed = true
+      return
+    }
+    // In the queue: a save already waiting there goes out before the note is removed, not after
+    const id = note.id
+    queue = queue.then(async () => {
+      removed = !!await request('mgr/item/remove', { id })
+    })
+    await queue
+    if (removed) {
       onremove()
     } else if (pending) {
       save()
