@@ -24,13 +24,14 @@ class modxNotesItemGetListProcessor extends modObjectGetListProcessor
         return true;
     }
 
-    public function prepareRow(xPDOObject $object)
+    public function prepareQueryBeforeCount(xPDOQuery $c)
     {
-        /** @var modUser $userObj */
-        $userObj = $object->getOne('User');
-        $array = $object->toArray();
-        $array['user'] = $userObj->username;
-        return $array;
+        // leftJoin: заметки удалённых пользователей остаются в списке с user = null
+        $c->leftJoin('modUser', 'User');
+        $c->select($this->modx->getSelectColumns($this->classKey, $this->classKey));
+        $c->select('User.username AS user');
+
+        return $c;
     }
 
 }
