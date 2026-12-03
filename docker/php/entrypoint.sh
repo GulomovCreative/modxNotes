@@ -17,7 +17,8 @@ if [ "$(id -u www-data)" != "${HOST_UID}" ]; then
     own_site
 fi
 
-if [ ! -f "$root/index.php" ]; then
+# .htaccess is written last, so an interrupted copy is redone.
+if [ ! -f "$root/.htaccess" ]; then
     echo "[modxnotes] Copying MODX into the site volume"
     cp -a /usr/src/modx/. "$root/"
     cp "$root/ht.access" "$root/.htaccess"
@@ -26,7 +27,9 @@ fi
 # Escape a value for the setup XML.
 xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 
-if [ ! -f "$root/core/config/config.inc.php" ]; then
+# The installer removes setup/ only on success, so a failed or interrupted
+# install runs again on the next start.
+if [ -d "$root/setup" ]; then
     echo "[modxnotes] Waiting for MySQL at ${DB_HOST}"
     for i in $(seq 1 60); do
         # shellcheck disable=SC2016 # PHP code, not shell
@@ -69,14 +72,11 @@ if [ ! -f "$root/core/config/config.inc.php" ]; then
 XML
     chown www-data "$config"
     own_site
-    su -s /bin/bash www-data -c "cd $root && php setup/index.php --installmode=new --config=$config"
+    # It also exits 0 on some failures: setup/ is what tells.
+    su -s /bin/bash www-data -c "cd $root && php setup/index.php --installmode=new --config=$config" || true
     rm -f "$config"
-    # The installer reports some failures with a zero exit code; the setup
-    # directory is removed only on success. Without config.inc.php the next
-    # start installs again.
     if [ -d "$root/setup" ]; then
-        echo "[modxnotes] MODX setup failed, see above" >&2
-        rm -f "$root/core/config/config.inc.php"
+        echo "[modxnotes] MODX setup failed, see above. Start over with: docker compose down -v" >&2
         exit 1
     fi
 fi

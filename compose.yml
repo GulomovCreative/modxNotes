@@ -4,8 +4,8 @@ name: modxnotes
 # at /extra/modxNotes, and core/components/modxnotes and
 # assets/components/modxnotes of both sites are symlinks into it, so changes
 # apply without a build.
-# Ports and the admin password come from .env (see .env.example), usage is in
-# docker/README.md.
+# Ports, bound to 127.0.0.1, and the admin password come from .env (see
+# .env.example), usage is in docker/README.md.
 
 x-modx: &modx
   restart: unless-stopped
@@ -42,7 +42,7 @@ services:
       - db:/var/lib/mysql
       - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
-      - "${DB_PORT:-13313}:3306"
+      - "127.0.0.1:${DB_PORT:-13313}:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
       interval: 5s
@@ -63,7 +63,7 @@ services:
       DB_NAME: modx2
       MODX_HTTP_HOST: "localhost:${MODX2_PORT:-8023}"
     ports:
-      - "${MODX2_PORT:-8023}:80"
+      - "127.0.0.1:${MODX2_PORT:-8023}:80"
     volumes:
       - modx2:/var/www/html
       - ./:/extra/modxNotes
@@ -88,7 +88,7 @@ services:
       DB_NAME: modx3
       MODX_HTTP_HOST: "localhost:${MODX3_PORT:-8033}"
     ports:
-      - "${MODX3_PORT:-8033}:80"
+      - "127.0.0.1:${MODX3_PORT:-8033}:80"
     volumes:
       - modx3:/var/www/html
       - ./:/extra/modxNotes
@@ -98,7 +98,7 @@ services:
     environment:
       ADMINER_DEFAULT_SERVER: db
     ports:
-      - "${ADMINER_PORT:-8082}:8080"
+      - "127.0.0.1:${ADMINER_PORT:-8082}:8080"
     depends_on:
       - db
     restart: unless-stopped

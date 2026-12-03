@@ -12,6 +12,16 @@ require '/var/www/html/config.core.php';
 require MODX_CORE_PATH . 'config/' . MODX_CONFIG_KEY . '.inc.php';
 require MODX_CORE_PATH . 'model/modx/modx.class.php';
 
+// MODX stops on a fatal error with exit status 0; only a finished command
+// counts as success.
+$done = false;
+register_shutdown_function(function () use (&$done) {
+    if (!$done) {
+        fwrite(STDERR, "Failed, see above and core/cache/logs/error.log\n");
+        exit(1);
+    }
+});
+
 // modMenu::save() on MODX 3 reads the session, which the CLI has not.
 $_SESSION = [];
 $modx = new modX();
@@ -42,10 +52,17 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         $model = MODX_CORE_PATH . 'components/modxnotes/model/';
         if (!$modx3) {
             // The model is not in git. xPDO 2 classes load on MODX 3 as well,
-            // so they are generated here only (modx3 starts after modx2).
-            $modx->getManager()->getGenerator()->parseSchema($model . 'schema/modxnotes.mysql.schema.xml', $model);
-        } elseif (!is_dir($model . 'modxnotes')) {
-            fail('No model classes in core/components/modxnotes/model/modxnotes/: start modx2 first.');
+            // so they are generated on modx2 only.
+            $schema = $model . 'schema/modxnotes.mysql.schema.xml';
+            if (!$modx->getManager()->getGenerator()->parseSchema($schema, $model)) {
+                fail('Could not generate the model from the schema.');
+            }
+        }
+        for ($i = 0; !is_dir($model . 'modxnotes/mysql'); $i++) {
+            if ($i === 60) {
+                fail('No model classes in core/components/modxnotes/model/modxnotes/: is modx2 running?');
+            }
+            sleep(2);
         }
 
         $prefix = $modx3 ? 'MODX\Revolution\\' : '';
@@ -69,7 +86,10 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         if (!$modx->addPackage('modxnotes', $model)) {
             fail('Could not load the modxnotes model.');
         }
-        $table = trim($modx->getTableName('modxNotesItem'), '`');
+        $table = trim((string)$modx->getTableName('modxNotesItem'), '`');
+        if ($table === '') {
+            fail('modxNotesItem is not in the model.');
+        }
         if (!$modx->query("SHOW TABLES LIKE '{$table}'")->fetch()
             && !$modx->getManager()->createObjectContainer('modxNotesItem')
         ) {
@@ -78,6 +98,7 @@ switch (isset($argv[1]) ? $argv[1] : '') {
 
         $modx->cacheManager->refresh();
         echo "modxNotes sources linked\n";
+        $done = true;
         break;
 
     case 'install':
@@ -112,12 +133,14 @@ switch (isset($argv[1]) ? $argv[1] : '') {
             'release' => isset($match[1]) ? $match[1] : $release,
             'release_index' => !empty($match[2]) ? (int)$match[2] : 0,
         ], '', true);
-        if (!$package->save() || !$package->install()) {
+        // install() is true when any vehicle was processed, even a failed one.
+        if (!$package->save() || !$package->install() || !is_dir(MODX_CORE_PATH . 'components/modxnotes')) {
             fail("Could not install {$signature}.");
         }
 
         $modx->cacheManager->refresh();
         echo "Installed {$signature}\n";
+        $done = true;
         break;
 
     default:

@@ -18,7 +18,7 @@ cp .env.example .env   # порты, логин и пароль менеджер
 docker compose up -d
 ```
 
-Без `.env` стенд тоже запустится, со значениями из `.env.example`. Вход в менеджер: `admin` / `modxnotes-dev`.
+Без `.env` стенд тоже запустится, со значениями из `.env.example`. Порты открыты только на `127.0.0.1`. Вход в менеджер: `admin` / `modxnotes-dev`.
 
 На первом запуске контейнер копирует MODX в свой том и ставит его через CLI-установщик. Логин и пароль берутся из `.env` только в этот момент, поэтому если поменять их позже, нужна переустановка через `docker compose down -v`. `modx3` стартует после того, как `modx2` поднялся, обычно через полминуты.
 
@@ -26,9 +26,9 @@ docker compose up -d
 
 ## Исходники без сборки
 
-Репозиторий смонтирован в оба контейнера в `/extra/modxNotes`, а `core/components/modxnotes` и `assets/components/modxnotes` на сайтах сделаны симлинками на него. Правки PHP, JS, CSS и словарей видны после обновления страницы.
+Репозиторий смонтирован в оба контейнера в `/extra/modxNotes`, а `core/components/modxnotes` и `assets/components/modxnotes` на сайтах сделаны симлинками на него. Правки PHP, JS и CSS видны после обновления страницы. Словари MODX кэширует, их правки появятся после очистки кэша в менеджере или перезапуска контейнера.
 
-При каждом старте контейнер запускает `docker/modx.php link`. Скрипт регистрирует namespace `modxnotes`, пункт меню «Заметки» и создаёт таблицу, если её ещё нет. На `modx2` он же генерирует классы модели из `model/schema/modxnotes.mysql.schema.xml` в `core/components/modxnotes/model/modxnotes/`. Этих файлов нет в git, а MODX 3 читает их в том же формате xPDO 2.
+При каждом старте контейнер запускает `docker/modx.php link`. Скрипт регистрирует namespace `modxnotes`, пункт меню `modxNotes` и создаёт таблицу, если её ещё нет. На `modx2` он же генерирует классы модели из `model/schema/modxnotes.mysql.schema.xml` в `core/components/modxnotes/model/modxnotes/`. Этих файлов нет в git, а MODX 3 читает их в том же формате xPDO 2.
 
 Если схема поменялась, удалите сгенерированную папку и перезапустите стенд:
 
@@ -37,7 +37,7 @@ rm -rf core/components/modxnotes/model/modxnotes
 docker compose restart modx2 modx3
 ```
 
-Для существующей таблицы скрипт ничего не меняет: изменения колонок проверяются транспортной установкой (резолвер `tables`).
+`modx3` подождёт, пока `modx2` сгенерирует классы заново. Для существующей таблицы скрипт ничего не меняет: изменения колонок проверяются транспортной установкой (резолвер `tables`).
 
 Сайты работают от пользователя с UID/GID из `.env`, так что всё, что они пишут в рабочую копию, принадлежит вам.
 
@@ -53,14 +53,15 @@ docker/package.sh
 docker compose restart modx2 modx3
 ```
 
-Любой другой zip ставится так:
+Любой другой zip ставится так. Сначала удалите симлинки, иначе файлы пакета запишутся поверх рабочей копии:
 
 ```bash
+docker compose exec modx3 rm -rf /var/www/html/core/components/modxnotes /var/www/html/assets/components/modxnotes
 docker compose exec -u www-data modx3 php /extra/modxNotes/docker/modx.php install /extra/modxNotes/_packages/<файл>.transport.zip
 ```
 
 ## Осторожно
 
-- Не удаляйте пакет через «Установщик», пока на сайте стоят симлинки. MODX удалит `core/components/modxnotes` вместе с файлами в рабочей копии. Сначала выполните `docker/package.sh`, после него на сайте лежат копии.
+- Не удаляйте и не переустанавливайте пакет через «Установщик», пока на сайте стоят симлинки. Удаление сотрёт файлы рабочей копии, переустановка перезапишет их файлами из пакета. Сначала выполните `docker/package.sh`, после него на сайте лежат копии.
 - Не кладите `config.core.php` в корень репозитория: `connector.php` найдёт его раньше файла стенда.
 - Не монтируйте репозиторий в `Extras/modxNotes` внутри сайта. Резолвер `symlinks` из `_build/` заменит папки исходников симлинками.

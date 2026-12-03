@@ -10,6 +10,7 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+trap '[ $? = 0 ] || echo "Failed. To link the sources again: docker compose restart modx2 modx3" >&2' EXIT
 
 drop_links() {
     docker compose exec -T "$1" rm -rf \
