@@ -3,11 +3,13 @@
  * Smoke test steps on a site of the local stand (MODX 2 or MODX 3 in /var/www/html),
  * run by _build/ci/smoke.sh as www-data:
  *
- *   php smoke.php clean                undo "docker/modx.php link": table, menu, namespace, package records
- *   php smoke.php check                every processor as the manager admin, the snippet with sortby/sortdir
- *   php smoke.php uninstall <name>     uninstall and remove the transport package <name>
+ *   php smoke.php clean                    undo "docker/modx.php link" (table, menu, namespace) and drop the
+ *                                          package records of earlier installs; refuses if the table has notes
+ *   php smoke.php check                    the installed elements, every processor as the manager admin,
+ *                                          the snippet with sortby/sortdir
+ *   php smoke.php uninstall <signature>    uninstall and remove the transport package, check that it is gone
  *
- * Errors go to core/cache/logs/error.log, which smoke.sh checks afterwards.
+ * Errors and warnings (PHP notices among them) go to core/cache/logs/error.log, which smoke.sh checks afterwards.
  */
 
 define('MODX_API_MODE', true);
@@ -27,6 +29,8 @@ register_shutdown_function(function () use (&$done) {
 $_SESSION = [];
 $modx = new modX();
 $modx->initialize('mgr');
+// MODX logs PHP notices at WARN, below the default ERROR level
+$modx->setLogLevel(modX::LOG_LEVEL_WARN);
 $prefix = class_exists('MODX\Revolution\modX') ? 'MODX\Revolution\\' : '';
 $packageClass = $prefix ? $prefix . 'Transport\modTransportPackage' : 'transport.modTransportPackage';
 $failed = 0;
@@ -79,13 +83,12 @@ switch (isset($argv[1]) ? $argv[1] : '') {
                 fwrite(STDERR, "{$table} has {$notes} notes; the smoke test installs on a clean site: run it on a fresh stand (docker compose down -v)\n");
                 exit(1);
             }
-            $modx->exec("DROP TABLE {$table}");
+            check($modx->exec("DROP TABLE {$table}") !== false, "drop {$table}");
         }
-        $modx->removeCollection($prefix . 'modMenu', ['namespace' => 'modxnotes']);
-        $modx->removeCollection($prefix . 'modNamespace', ['name' => 'modxnotes']);
-        $modx->removeCollection($packageClass, ['package_name' => 'modxnotes']);
+        check($modx->removeCollection($prefix . 'modMenu', ['namespace' => 'modxnotes']) !== false, 'remove the menu');
+        check($modx->removeCollection($prefix . 'modNamespace', ['name' => 'modxnotes']) !== false, 'remove the namespace');
+        check($modx->removeCollection($packageClass, ['package_name' => 'modxnotes']) !== false, 'remove package records');
         $modx->cacheManager->refresh();
-        echo "modxNotes removed from the site\n";
         break;
 
     case 'check':
@@ -100,6 +103,10 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         $_SESSION['modx.user.contextTokens'] = ['mgr' => $user->get('id')];
         check($modx->user->isAuthenticated('mgr'), 'logged in as ' . $user->get('username'));
 
+        check($modx->getCount($prefix . 'modMenu', ['text' => 'modxnotes', 'namespace' => 'modxnotes']) === 1, 'menu installed');
+        check($modx->getCount($prefix . 'modSystemSetting', ['key' => 'modxnotes_date_format']) === 1, 'setting installed');
+        check($modx->getCount($prefix . 'modEvent', ['name:LIKE' => 'mnOn%']) === 6, 'events installed');
+
         // упрощение: процессоры зовутся только от администратора, потому что права в них закомментированы;
         // с #1 добавить пользователя без прав и ждать access_denied от каждого процессора
         echo "skip processors as a user without permissions (#1)\n";
@@ -110,7 +117,8 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         check($b['success'] && !empty($b['object']['id']), 'create B', $b);
         $a = isset($a['object']['id']) ? (int)$a['object']['id'] : 0;
         $b = isset($b['object']['id']) ? (int)$b['object']['id'] : 0;
-        check(!run('create', ['name' => ''])['success'], 'create without a name fails');
+        $r = run('create', ['name' => '']);
+        check(!$r['success'] && in_array('name', array_column($r['errors'], 'id'), true), 'create without a name fails on name');
 
         $get = run('get', ['id' => $a]);
         check($get['success'] && $get['object']['description'] === 'a & b # c + d', 'get keeps & # +', $get);
@@ -157,6 +165,7 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         check($package && $package->removePackage(false, true), "uninstall {$name}");
         check(!$modx->getCount($prefix . 'modSnippet', ['name' => 'modxNotes']), 'snippet removed');
         check(!$modx->getCount($prefix . 'modNamespace', ['name' => 'modxnotes']), 'namespace removed');
+        check(!$modx->getCount($prefix . 'modMenu', ['namespace' => 'modxnotes']), 'menu removed');
         check(!is_dir(MODX_CORE_PATH . 'components/modxnotes') && !is_dir(MODX_ASSETS_PATH . 'components/modxnotes'), 'files removed');
         break;
 
