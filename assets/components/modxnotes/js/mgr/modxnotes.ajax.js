@@ -8,7 +8,7 @@ modxNotes.Ajax = function(action, data, form, reload = false) {
         HTTP_MODAUTH: modxNotes.config.http_modauth,
     };
 
-    var data = Object.assign(defaultParams, data);
+    var params = Object.assign(defaultParams, data);
     var xhr = new XMLHttpRequest();
     xhr.open('POST', modxNotes.config.connectorUrl);
     xhr.onreadystatechange = function() {
@@ -34,15 +34,18 @@ modxNotes.Ajax = function(action, data, form, reload = false) {
                                     modxNotes.elements.grid.append(el);
                                 });
 
-                                var col = modxNotes.Utils.createElement('column', null, false);
-                                col.append(modxNotes.Utils.createElement('add'));
-                                modxNotes.elements.grid.append(col);
+                                if (modxNotes.config.permissions.save) {
+                                    var col = modxNotes.Utils.createElement('column', null, false);
+                                    col.append(modxNotes.Utils.createElement('add'));
+                                    modxNotes.elements.grid.append(col);
+                                }
                                 modxNotes.count = data.results.length;
 
                             } else {
-                                var add = modxNotes.elements.grid.querySelector('.modxnote-column--locked');
+                                // Without modxnotes_save every column is locked and there is no "+" column: append to the end
+                                var add = modxNotes.elements.grid.querySelector('.modxnote__add');
                                 tmp.map(function(el) {
-                                    modxNotes.elements.grid.insertBefore(el, add);
+                                    modxNotes.elements.grid.insertBefore(el, add ? add.parentNode : null);
                                 });
 
                                 modxNotes.count += data.results.length;
@@ -53,14 +56,16 @@ modxNotes.Ajax = function(action, data, form, reload = false) {
 
                             break;
                         case 'mgr/item/changecolor':
-                            var color = form.querySelector('[name=color]').value || 'white';
+                            form.querySelector('[name=color]').value = params.color;
+                            var color = params.color || 'white';
                             form.querySelector('.modxnote-color--active').classList.remove('modxnote-color--active');
                             form.querySelector('.modxnote-color.modxnote--' + color).classList.add('modxnote-color--active');
                             form.className = 'modxnote modxnote--' + color;
                             break;
                         case 'mgr/item/enable':
                         case 'mgr/item/disable':
-                            var status = form.querySelector('[name=active]').value;
+                            var status = action == 'mgr/item/enable' ? 1 : 0;
+                            form.querySelector('[name=active]').value = status;
                             if (status == 1) {
                                 form.classList.remove('modxnote--disabled');
                             } else {
@@ -85,7 +90,11 @@ modxNotes.Ajax = function(action, data, form, reload = false) {
                             break;
                     }
                 } else {
-                    data.data.forEach(function(el) {
+                    // A denied permission or a plugin that cancelled the action
+                    if (data.message) {
+                        MODx.msg.alert(_('error'), data.message);
+                    }
+                    (form ? data.data || [] : []).forEach(function(el) {
                         var input = form.querySelector('[name=' + el.id + ']');
                         input.setAttribute('title', el.msg);
                         input.parentNode.setAttribute('title', el.msg);
@@ -100,5 +109,5 @@ modxNotes.Ajax = function(action, data, form, reload = false) {
         }
     }
     // URLSearchParams кодирует значения и сам ставит Content-Type application/x-www-form-urlencoded
-    xhr.send(new URLSearchParams(data));
+    xhr.send(new URLSearchParams(params));
 }

@@ -7,23 +7,7 @@ class modxNotesItemUpdateProcessor extends modObjectUpdateProcessor
     public $languageTopics = ['modxnotes'];
     public $beforeSaveEvent = 'mnOnBeforeUpdateNote';
     public $afterSaveEvent = 'mnOnUpdateNote';
-    //public $permission = 'save';
-
-
-    /**
-     * We doing special check of permission
-     * because of our objects is not an instances of modAccessibleObject
-     *
-     * @return bool|string
-     */
-    public function beforeSave()
-    {
-        if (!$this->checkPermissions()) {
-            return $this->modx->lexicon('access_denied');
-        }
-
-        return true;
-    }
+    public $permission = 'modxnotes_save';
 
 
     /**
@@ -44,6 +28,15 @@ class modxNotesItemUpdateProcessor extends modObjectUpdateProcessor
         }
 
         return parent::beforeSet();
+    }
+
+
+    /**
+     * @return void
+     */
+    public function logManagerAction()
+    {
+        $this->modx->logManagerAction('modxnotes_log_update', $this->classKey, $this->object->get('id'));
     }
 }
 

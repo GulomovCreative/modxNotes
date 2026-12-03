@@ -36,7 +36,7 @@ class modxNotesHomeManagerController extends modExtraManagerController
      */
     public function checkPermissions()
     {
-        return true;
+        return $this->modx->hasPermission('modxnotes_view');
     }
 
 
@@ -55,6 +55,11 @@ class modxNotesHomeManagerController extends modExtraManagerController
     public function loadCustomCssJs()
     {
         $this->addCss($this->modxNotes->config['cssUrl'] . 'mgr/main.css');
+        // The page hides what the user may not do, the processors check it anyway
+        $this->modxNotes->config['permissions'] = [
+            'save' => $this->modx->hasPermission('modxnotes_save'),
+            'remove' => $this->modx->hasPermission('modxnotes_remove'),
+        ];
 
         $this->addHtml('<script type="text/javascript">
         var modxNotes = {

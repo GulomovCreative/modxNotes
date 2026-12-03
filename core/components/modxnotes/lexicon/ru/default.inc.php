@@ -31,3 +31,17 @@ $_lang['modxnotes_item_err_nf'] = 'Заметка не найдена.';
 $_lang['modxnotes_item_err_ns'] = 'Заметка не указана.';
 $_lang['modxnotes_item_err_remove'] = 'Ошибка при удалении заметки.';
 $_lang['modxnotes_item_err_save'] = 'Ошибка при сохранении заметки.';
+
+// Эти ключи MODX строит из objectType процессоров
+$_lang['modxNotesItem_err_ns'] = 'Заметка не указана.';
+$_lang['modxNotesItem_err_nfs'] = 'Заметка [[+id]] не найдена.';
+$_lang['modxNotesItem_err_remove'] = 'Ошибка при удалении заметки.';
+
+// Действия в журнале действий менеджера
+$_lang['modxnotes_log_create'] = 'Заметка создана';
+$_lang['modxnotes_log_update'] = 'Заметка изменена';
+$_lang['modxnotes_log_color'] = 'Изменён цвет заметки';
+$_lang['modxnotes_log_enable'] = 'Заметка включена';
+$_lang['modxnotes_log_disable'] = 'Заметка отключена';
+$_lang['modxnotes_log_sort'] = 'Заметка перемещена';
+$_lang['modxnotes_log_remove'] = 'Заметка удалена';

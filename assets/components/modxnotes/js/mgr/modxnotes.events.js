@@ -24,9 +24,9 @@ modxNotes.Events = {
         var color = form.querySelector('[name=color]');
         var choose = this.dataset.color;
 
+        // The field changes on success: a cancelled change must not get into the next save of the text
         if (color && !this.classList.contains('modxnote-color--active')) {
-            color.value = choose;
-            modxNotes.Ajax('mgr/item/changecolor', modxNotes.Utils.serialize(form), form);
+            modxNotes.Ajax('mgr/item/changecolor', Object.assign(modxNotes.Utils.serialize(form), {color: choose}), form);
         }
     },
     changeStatus: function() {
@@ -34,7 +34,6 @@ modxNotes.Events = {
         var active = form.querySelector('[name=active]');
         var status = !!+active.value;
         modxNotes.Ajax(status ? 'mgr/item/disable' : 'mgr/item/enable', modxNotes.Utils.serialize(form), form);
-        active.value = status ? 0 : 1;
     },
     update: function() {
         var form = this.closest('form');
