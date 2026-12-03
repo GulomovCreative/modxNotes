@@ -76,7 +76,8 @@ for site in "$@"; do
             || { echo "$out"; exit 1; }
         echo "$out"
         # MODX 3 sometimes fails to cache a core lexicon topic while the healthcheck of the stand loads the same one.
-        if grep -v '(WARN @ .*modCacheManager.php : [0-9]*) Error caching lexicon topic lexicon/[a-z-]*/core/' <<<"$out" | grep -q '(ERROR\|(WARN'; then
+        errors="$(grep -v '(WARN @ .*modCacheManager.php : [0-9]*) Error caching lexicon topic lexicon/[a-z-]*/core/' <<<"$out" || true)"
+        if grep -q '(ERROR\|(WARN' <<<"$errors"; then
             echo "FAIL errors or warnings while installing $1" >&2
             failed=1
         fi
