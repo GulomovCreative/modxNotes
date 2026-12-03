@@ -41,11 +41,22 @@ if ($transport->xpdo) {
                 } else {
                     // If the table exists
                     // 1. Operate with tables
+                    $table = $modx->getTableName($class);
                     $tableFields = [];
-                    $c = $modx->prepare("SHOW COLUMNS IN {$modx->getTableName($class)}");
+                    $c = $modx->prepare("SHOW COLUMNS IN {$table}");
                     $c->execute();
                     while ($cl = $c->fetch(PDO::FETCH_ASSOC)) {
                         $tableFields[$cl['Field']] = $cl['Field'];
+                    }
+                    // Before color becomes varchar(16) NOT NULL: 1.x took any string, 2.0 only the palette
+                    if (isset($tableFields['color'])) {
+                        $colors = implode(', ', array_map([$modx, 'quote'], modxNotesItem::COLORS));
+                        $count = $modx->exec("UPDATE {$table} SET color = '' WHERE color IS NULL OR color NOT IN ({$colors})");
+                        if ($count === false) {
+                            $modx->log(modX::LOG_LEVEL_ERROR, "Could not reset unknown colors in {$table}: " . print_r($modx->errorInfo(), true));
+                        } elseif ($count) {
+                            $modx->log(modX::LOG_LEVEL_INFO, "Reset {$count} unknown colors in {$table} to white");
+                        }
                     }
                     foreach ($modx->getFields($class) as $field => $v) {
                         if (in_array($field, $tableFields)) {
@@ -55,12 +66,23 @@ if ($transport->xpdo) {
                             $manager->addField($class, $field);
                         }
                     }
-                    foreach ($tableFields as $field) {
-                        $manager->removeField($class, $field);
+                    // Columns the package made and no longer uses: [column => what keeps its data].
+                    // Other columns of the table are not the package's and stay.
+                    $old = ['rank' => 'position'];
+                    foreach (array_intersect_key($old, $tableFields) as $field => $to) {
+                        $moved = $modx->exec("UPDATE {$table} SET {$modx->escape($to)} = {$modx->escape($field)}");
+                        if ($moved === false) {
+                            $modx->log(modX::LOG_LEVEL_ERROR, "Could not copy {$field} to {$to} in {$table}, {$field} is kept: " . print_r($modx->errorInfo(), true));
+                        } elseif ($manager->removeField($class, $field)) {
+                            $modx->log(modX::LOG_LEVEL_INFO, "Removed column {$field} of {$table}, its values are in {$to}");
+                        }
+                    }
+                    foreach (array_diff_key($tableFields, $old) as $field) {
+                        $modx->log(modX::LOG_LEVEL_INFO, "Kept column {$field} of {$table}: modxNotes did not create it");
                     }
                     // 2. Operate with indexes
                     $indexes = [];
-                    $c = $modx->prepare("SHOW INDEX FROM {$modx->getTableName($class)}");
+                    $c = $modx->prepare("SHOW INDEX FROM {$table}");
                     $c->execute();
                     while ($row = $c->fetch(PDO::FETCH_ASSOC)) {
                         $name = $row['Key_name'];
@@ -75,9 +97,9 @@ if ($transport->xpdo) {
                         $indexes[$name] = implode(':', $values);
                     }
                     $map = $modx->getIndexMeta($class);
-                    // Remove old indexes
+                    // Remove old indexes of the package; a dropped column has taken its index with it
                     foreach ($indexes as $key => $index) {
-                        if (!isset($map[$key])) {
+                        if (isset($old[$key]) && !isset($map[$key])) {
                             if ($manager->removeIndex($class, $key)) {
                                 $modx->log(modX::LOG_LEVEL_INFO, "Removed index \"{$key}\" of the table \"{$class}\"");
                             }

@@ -18,9 +18,10 @@ class modxNotesItemSortProcessor extends modxNotesProcessor
         }
 
         // The other notes shift without events: the event is about the dragged one
-        $from = $source->get('rank');
-        $source->set('rank', $target->get('rank'));
-        $changes = ['rank' => ['old' => $from, 'new' => $source->get('rank')]];
+        $from = $source->get('position');
+        $source->set('position', $target->get('position'));
+        $changes = ['position' => ['old' => $from, 'new' => $source->get('position')]];
+        $source->touch($this->modx->user->get('id'));
         $error = $this->fireNoteEvent($this->beforeSaveEvent, $source, $changes);
         if ($error !== '') {
             return $this->failure($error);
@@ -30,7 +31,7 @@ class modxNotesItemSortProcessor extends modxNotesProcessor
             $this->logError(null);
             return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
         }
-        if (!$this->sort($from, $source->get('rank')) || !$source->save() || !$this->updateIndex()) {
+        if (!$this->sort($from, $source->get('position')) || !$source->save() || !$this->updateIndex()) {
             $this->modx->rollBack();
             return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
         }
@@ -46,7 +47,7 @@ class modxNotesItemSortProcessor extends modxNotesProcessor
     }
 
     /**
-     * Shifts the notes between the old and the new rank of the dragged note
+     * Shifts the notes between the old and the new position of the dragged note
      *
      * @param int $from
      * @param int $to
@@ -54,30 +55,30 @@ class modxNotesItemSortProcessor extends modxNotesProcessor
      */
     public function sort($from, $to)
     {
-        $rank = $this->modx->escape('rank');
+        $position = $this->modx->escape('position');
         $c = $this->modx->newQuery($this->classKey);
         $c->command('UPDATE');
         
         if ($from < $to) {
-            $c->query['set']['rank'] = array(
-                'value' => $rank . ' - 1',
+            $c->query['set']['position'] = array(
+                'value' => $position . ' - 1',
                 'type' => false,
             );
             $c->andCondition(array(
-                'rank:<=' => $to,
-                'rank:>' => $from,
+                'position:<=' => $to,
+                'position:>' => $from,
             ));
             $c->andCondition(array(
-                'rank:>' => 0,
+                'position:>' => 0,
             ));
         } else {
-            $c->query['set']['rank'] = array(
-                'value' => $rank . ' + 1',
+            $c->query['set']['position'] = array(
+                'value' => $position . ' + 1',
                 'type' => false,
             );
             $c->andCondition(array(
-                'rank:>=' => $to,
-                'rank:<' => $from,
+                'position:>=' => $to,
+                'position:<' => $from,
             ));
         }
         if (!$c->prepare() || !$c->stmt->execute()) {
@@ -93,15 +94,15 @@ class modxNotesItemSortProcessor extends modxNotesProcessor
     public function updateIndex()
     {
         // Update indexes
-        $rank = $this->modx->escape('rank');
+        $position = $this->modx->escape('position');
         $c = $this->modx->newQuery($this->classKey);
         $c->select('id');
-        $c->sortby("{$rank} ASC, id", 'ASC');
+        $c->sortby("{$position} ASC, id", 'ASC');
         if (!$c->prepare() || !$c->stmt->execute()) {
             return $this->logError($c->stmt);
         }
         $table = $this->modx->getTableName($this->classKey);
-        if (!$update = $this->modx->prepare("UPDATE {$table} SET {$rank} = ? WHERE id = ?")) {
+        if (!$update = $this->modx->prepare("UPDATE {$table} SET {$position} = ? WHERE id = ?")) {
             return $this->logError(null);
         }
         $i = 0;

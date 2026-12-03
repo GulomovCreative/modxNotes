@@ -16,18 +16,32 @@ class modxNotesItemUpdateProcessor extends modObjectUpdateProcessor
     public function beforeSet()
     {
         $id = (int)$this->getProperty('id');
-        $name = trim($this->getProperty('name'));
         if (empty($id)) {
             return $this->modx->lexicon('modxnotes_item_err_ns');
         }
 
-        if (empty($name)) {
+        // A property left out of the request keeps the saved value
+        $name = (string)$this->getProperty('name', $this->object->get('name'));
+        $description = (string)$this->getProperty('description', $this->object->get('description'));
+        if (trim($name) === '' && trim($description) === '') {
             $this->modx->error->addField('name', $this->modx->lexicon('modxnotes_item_err_name'));
-        } elseif ($this->modx->getCount($this->classKey, ['name' => $name, 'id:!=' => $id])) {
-            $this->modx->error->addField('name', $this->modx->lexicon('modxnotes_item_err_ae'));
+        }
+        $color = $this->getProperty('color');
+        if ($color !== null && !in_array((string)$color, modxNotesItem::COLORS, true)) {
+            $this->modx->error->addField('color', $this->modx->lexicon('modxnotes_item_err_color'));
         }
 
         return parent::beforeSet();
+    }
+
+    /**
+     * @return bool
+     */
+    public function beforeSave()
+    {
+        $this->object->touch($this->modx->user->get('id'));
+
+        return parent::beforeSave();
     }
 
 

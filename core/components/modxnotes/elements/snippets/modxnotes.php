@@ -6,9 +6,14 @@ $modxNotes = new modxNotes($modx, $scriptProperties);
 
 // Do your snippet code here. This demo grabs 5 items from our custom table.
 $tpl = $modx->getOption('tpl', $scriptProperties, 'tpl.modxNotes.item');
-$sortby = $modx->getOption('sortby', $scriptProperties, 'rank');
+$sortby = $modx->getOption('sortby', $scriptProperties, 'position');
+// rank became position in 2.0.0; the old name works until 3.0
+if ($sortby === 'rank') {
+    $modx->log(modX::LOG_LEVEL_WARN, '[modxNotes] sortby=rank is deprecated and will stop working in 3.0, use sortby=position');
+    $sortby = 'position';
+}
 if (!array_key_exists($sortby, $modx->getFields('modxNotesItem'))) {
-    $sortby = 'rank';
+    $sortby = 'position';
 }
 $sortdir = strtoupper($modx->getOption('sortdir', $scriptProperties, 'ASC')) === 'DESC' ? 'DESC' : 'ASC';
 $limit = $modx->getOption('limit', $scriptProperties, 5);

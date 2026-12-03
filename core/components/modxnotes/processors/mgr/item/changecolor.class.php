@@ -9,7 +9,14 @@ class modxNotesItemChangeColorProcessor extends modxNotesProcessor
      */
     public function process()
     {
-        return $this->saveNote(['color' => (string)$this->getProperty('color')], 'modxnotes_log_color');
+        // For modxNotesItem::COLORS: xPDO 2 has no autoloader for the classes of a package
+        $this->modx->loadClass($this->classKey);
+        $color = (string)$this->getProperty('color');
+        if (!in_array($color, modxNotesItem::COLORS, true)) {
+            return $this->failure($this->modx->lexicon('modxnotes_item_err_color'));
+        }
+
+        return $this->saveNote(['color' => $color], 'modxnotes_log_color');
     }
 }
 

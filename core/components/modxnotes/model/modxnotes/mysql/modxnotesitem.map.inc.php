@@ -14,9 +14,11 @@ $xpdo_meta_map['modxNotesItem']= array (
     'description' => '',
     'color' => '',
     'active' => 1,
-    'rank' => 0,
+    'position' => 0,
     'created_at' => NULL,
+    'updated_at' => NULL,
     'user_id' => 0,
+    'updated_by' => 0,
   ),
   'fieldMeta' => 
   array (
@@ -37,9 +39,10 @@ $xpdo_meta_map['modxNotesItem']= array (
     ),
     'color' => 
     array (
-      'dbtype' => 'text',
+      'dbtype' => 'varchar',
+      'precision' => '16',
       'phptype' => 'string',
-      'null' => true,
+      'null' => false,
       'default' => '',
     ),
     'active' => 
@@ -50,7 +53,7 @@ $xpdo_meta_map['modxNotesItem']= array (
       'null' => true,
       'default' => 1,
     ),
-    'rank' => 
+    'position' => 
     array (
       'dbtype' => 'int',
       'precision' => '10',
@@ -64,7 +67,22 @@ $xpdo_meta_map['modxNotesItem']= array (
       'phptype' => 'datetime',
       'null' => true,
     ),
+    'updated_at' => 
+    array (
+      'dbtype' => 'datetime',
+      'phptype' => 'datetime',
+      'null' => true,
+    ),
     'user_id' => 
+    array (
+      'dbtype' => 'int',
+      'precision' => '10',
+      'attributes' => 'unsigned',
+      'phptype' => 'integer',
+      'null' => true,
+      'default' => 0,
+    ),
+    'updated_by' => 
     array (
       'dbtype' => 'int',
       'precision' => '10',
@@ -108,15 +126,15 @@ $xpdo_meta_map['modxNotesItem']= array (
         ),
       ),
     ),
-    'rank' => 
+    'position' => 
     array (
-      'alias' => 'rank',
+      'alias' => 'position',
       'primary' => false,
       'unique' => false,
       'type' => 'BTREE',
       'columns' => 
       array (
-        'rank' => 
+        'position' => 
         array (
           'length' => '',
           'collation' => 'A',

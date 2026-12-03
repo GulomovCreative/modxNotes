@@ -25,8 +25,8 @@ $_lang['modxnotes_item_color_yellow'] = 'Yellow';
 $_lang['modxnotes_item_to_user'] = 'Go to user page {0}';
 $_lang['modxnotes_item_created_at'] = 'Created date';
 
-$_lang['modxnotes_item_err_name'] = 'You must specify the title of note.';
-$_lang['modxnotes_item_err_ae'] = 'An note already exists with that title.';
+$_lang['modxnotes_item_err_name'] = 'Fill in the title or the text of the note.';
+$_lang['modxnotes_item_err_color'] = 'Unknown note color.';
 $_lang['modxnotes_item_err_nf'] = 'Note not found.';
 $_lang['modxnotes_item_err_ns'] = 'Note not specified.';
 $_lang['modxnotes_item_err_remove'] = 'An error occurred while trying to remove the note.';

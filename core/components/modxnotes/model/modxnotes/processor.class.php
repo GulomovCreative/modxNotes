@@ -29,8 +29,8 @@ abstract class modxNotesProcessor extends modObjectProcessor
 
 
     /**
-     * Sets $values on the note from the "id" property and saves it between
-     * the before and after save events, then logs $logAction
+     * Sets $values, updated_at and updated_by on the note from the "id" property
+     * and saves it between the before and after save events, then logs $logAction
      *
      * @param array $values
      * @param string $logAction
@@ -53,6 +53,7 @@ abstract class modxNotesProcessor extends modObjectProcessor
             $object->set($field, $value);
             $changes[$field] = ['old' => $old, 'new' => $object->get($field)];
         }
+        $object->touch($this->modx->user->get('id'));
 
         $error = $this->fireNoteEvent($this->beforeSaveEvent, $object, $changes);
         if ($error !== '') {

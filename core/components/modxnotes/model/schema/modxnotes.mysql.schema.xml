@@ -5,11 +5,14 @@
     <object class="modxNotesItem" table="modxnotes_items" extends="xPDOSimpleObject">
         <field key="name" dbtype="varchar" precision="100" phptype="string" null="false" default=""/>
         <field key="description" dbtype="text" phptype="string" null="true" default=""/>
-        <field key="color" dbtype="text" phptype="string" null="true" default=""/>
+        <field key="color" dbtype="varchar" precision="16" phptype="string" null="false" default=""/>
         <field key="active" dbtype="tinyint" precision="1" phptype="boolean" null="true" default="1"/>
-        <field key="rank" dbtype="int" precision="10" phptype="integer" null="false" default="0" />
-        <field key="created_at" dbtype="datetime" phptype="datetime" null="true" />
+        <field key="position" dbtype="int" precision="10" phptype="integer" null="false" default="0"/>
+        <field key="created_at" dbtype="datetime" phptype="datetime" null="true"/>
+        <field key="updated_at" dbtype="datetime" phptype="datetime" null="true"/>
         <field key="user_id" dbtype="int" precision="10" attributes="unsigned" phptype="integer" null="true"
+               default="0"/>
+        <field key="updated_by" dbtype="int" precision="10" attributes="unsigned" phptype="integer" null="true"
                default="0"/>
 
         <index alias="name" name="name" primary="false" unique="false" type="BTREE">
@@ -18,8 +21,8 @@
         <index alias="active" name="active" primary="false" unique="false" type="BTREE">
             <column key="active" length="" collation="A" null="false"/>
         </index>
-        <index alias="rank" name="rank" primary="false" unique="false" type="BTREE">
-            <column key="rank" length="" collation="A" null="false" />
+        <index alias="position" name="position" primary="false" unique="false" type="BTREE">
+            <column key="position" length="" collation="A" null="false"/>
         </index>
 
         <aggregate alias="User" class="modUser" local="user_id" foreign="id" cardinality="one" owner="foreign"/>
