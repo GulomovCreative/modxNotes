@@ -10,7 +10,7 @@ Notes in the MODX Revolution manager. The notes page is written in plain JavaScr
 
 - A "modxNotes" page under the Extras menu. Notes are shown as cards with a title and a description.
 - There is no Save button. A new note is saved when its field loses focus, and changes to an existing note are saved a second after you stop typing.
-- The title is required and must differ from the titles of other notes.
+- A title or a text is enough, and titles may repeat. An empty note is not saved.
 - Four card colors: white, green, yellow and red.
 - Drag and drop to reorder notes.
 - A note can be disabled. A disabled note stays in the manager, but the snippet skips it.
@@ -26,7 +26,7 @@ Notes in the MODX Revolution manager. The notes page is written in plain JavaScr
 
 - MODX Revolution 2.8 or MODX 3. MODX 3 is supported from 2.0.0, versions 1.x run on MODX 2.x only.
 - PHP 7.4–8.4.
-- MySQL 5.7 or newer, or MariaDB 10.3 or newer. Since MySQL 8.0.2 `rank` is a reserved word, and version 1.2.1 breaks note ordering there: new notes all get the same position, drag and drop does not renumber the list, and the snippet sorted by `rank` outputs nothing. Fixed in 1.2.2.
+- MySQL 5.7 or newer, or MariaDB 10.3 or newer. Since MySQL 8.0.2 `rank` is a reserved word, and version 1.2.1 breaks note ordering there: new notes all get the same position, drag and drop does not renumber the list, and the snippet sorted by `rank` outputs nothing. Fixed in 1.2.2, and in 2.0.0 the column is renamed to `position`.
 
 ## Installation
 
@@ -57,13 +57,28 @@ Saving a note does not clear the site cache, so the snippet is easier to use unc
 | Property | Default | Description |
 |---|---|---|
 | `tpl` | `tpl.modxNotes.item` | Chunk for a single note. |
-| `sortby` | `rank` | Sort field: `id`, `name`, `description`, `color`, `active`, `rank`, `created_at` or `user_id`. Since 1.2.2 any other value falls back to `rank`. |
+| `sortby` | `position` | The note field to sort by (see below). Any other value falls back to `position`. `rank`, the name of the field before 2.0.0, works as `position` until 3.0 and logs a warning to the MODX error log. |
 | `sortdir` | `ASC` | Sort direction, `ASC` or `DESC`. Since 1.2.2 any other value is treated as `ASC`. In 1.2.1 the property was ignored and notes were always sorted ascending. |
 | `limit` | `10` | How many notes to output. |
 | `outputSeparator` | newline | String placed between notes. |
 | `toPlaceholder` | none | Placeholder name. If set, the snippet outputs nothing and puts the result into this placeholder. |
 
-The chunk receives every field of the note: `[[+id]]`, `[[+name]]`, `[[+description]]`, `[[+color]]`, `[[+active]]`, `[[+rank]]`, `[[+created_at]]` (as `YYYY-MM-DD hh:mm:ss`), `[[+user_id]]`.
+The chunk receives every field of the note, such as `[[+name]]` or `[[+position]]`:
+
+| Field | Contents |
+|---|---|
+| `id` | Note ID. |
+| `name` | Title. May be empty and may match the title of another note. |
+| `description` | Text. May be empty if there is a title. |
+| `color` | Card color: an empty string for white, `green`, `yellow` or `red`. |
+| `active` | `1` for an enabled note, `0` for a disabled one. |
+| `position` | Place in the list on the notes page, from zero. Called `rank` before 2.0.0. |
+| `created_at` | Creation date as `YYYY-MM-DD hh:mm:ss`. |
+| `user_id` | Author ID. |
+| `updated_at` | Date of the last change, in the same form. Empty for notes not changed since the upgrade from 1.x. |
+| `updated_by` | ID of the user who changed the note last. |
+
+Dates are in the MODX time zone, shifted by the `server_offset_time` system setting. Before 2.0.0 `created_at` used the PHP clock without that shift; the upgrade leaves old dates as they are.
 
 Since 1.2.2 the snippet escapes string fields before passing them to the chunk: HTML characters become entities, and `[` and `]` become `&#91;` and `&#93;`, so MODX tags in a note's text are not executed on the site. Do not add `:htmlent` in your own chunk, or the text gets escaped twice.
 
@@ -96,7 +111,7 @@ Event parameters:
 | `$id` | The note ID. It is `0` in `mnOnBeforeCreateNote`. | All. |
 | `$mode` | `new` on creation, `upd` on changes. | All but the remove events. |
 | `$data` | The note fields as an array, as `$object->toArray()` returns them. | `mnOnBeforeCreateNote` and `mnOnBeforeUpdateNote`. On color changes, enabling, disabling and drag and drop also `mnOnUpdateNote`. |
-| `$changes` | What changed: `['field' => ['old' => before, 'new' => after]]`. The field is `color` on color changes, `active` on enabling and disabling, `rank` on drag and drop. | `mnOnBeforeUpdateNote` and `mnOnUpdateNote` on color changes, enabling, disabling and drag and drop. Text changes do not pass it; in `mnOnBeforeUpdateNote` use `$object->isDirty('name')`. |
+| `$changes` | What changed: `['field' => ['old' => before, 'new' => after]]`. The field is `color` on color changes, `active` on enabling and disabling, `position` on drag and drop (`rank` before 2.0.0). | `mnOnBeforeUpdateNote` and `mnOnUpdateNote` on color changes, enabling, disabling and drag and drop. Text changes do not pass it; in `mnOnBeforeUpdateNote` use `$object->isDirty('name')`. |
 
 Any `Before` event can cancel the action. The plugin gives the reason with `$modx->event->output('Reason')`: the note is not saved or removed, the connector returns the reason as an error, and the notes page shows it in a dialog.
 

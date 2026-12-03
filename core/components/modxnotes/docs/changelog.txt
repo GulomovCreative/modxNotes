@@ -1,5 +1,21 @@
 Changelog for modxNotes.
 
+2.0.0-pl
+==============
+Breaking changes:
+- Permissions modxnotes_view, modxnotes_save and modxnotes_remove for the notes page and every action; the Administrator group gets the modxNotesManager policy, other users need it assigned
+- The rank field is renamed to position; the upgrade moves the values. Snippet sortby=rank works as position until 3.0 and logs a warning
+- color takes only the palette: empty (white), green, yellow, red; other values become empty on upgrade
+- The title of a note is optional and may repeat; a note needs a title or a text
+
+Changes:
+- One package for MODX 2.8 and MODX 3, PHP 7.4 to 8.4
+- Plugins can cancel every action in the mnOnBefore* events, which get $mode, $id, $data and $changes
+- Note changes go to the Manager Actions log
+- New fields updated_at and updated_by
+- created_at and updated_at use the MODX time zone (server_offset_time)
+- The upgrade removes only the columns the package created and logs them; columns added by others stay
+
 1.2.2-pl
 ==============
 - Fixed note text being cut after &, # and +: requests are now sent by POST and encoded
