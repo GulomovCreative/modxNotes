@@ -71,12 +71,12 @@ The chunk receives every field of the note, such as `[[+name]]` or `[[+position]
 | `name` | Title. May be empty and may match the title of another note. |
 | `description` | Text. May be empty if there is a title. |
 | `color` | Card color: an empty string for white, `green`, `yellow` or `red`. |
-| `active` | `1` for an enabled note, `0` for a disabled one. |
-| `position` | Place in the list on the notes page, from zero. Called `rank` before 2.0.0. |
+| `active` | Always `1`: the snippet skips disabled notes. |
+| `position` | Order on the notes page: lower comes first. The numbers may have gaps. Called `rank` before 2.0.0. |
 | `created_at` | Creation date as `YYYY-MM-DD hh:mm:ss`. |
 | `user_id` | Author ID. |
 | `updated_at` | Date of the last change, in the same form. Empty for notes not changed since the upgrade from 1.x. |
-| `updated_by` | ID of the user who changed the note last. |
+| `updated_by` | ID of the user who changed the note last. `0` for notes not changed since the upgrade from 1.x. |
 
 Dates are in the MODX time zone, shifted by the `server_offset_time` system setting. Before 2.0.0 `created_at` used the PHP clock without that shift; the upgrade leaves old dates as they are.
 

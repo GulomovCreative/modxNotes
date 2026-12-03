@@ -14,7 +14,8 @@
  *                                          permissions (denied) and as a member of Administrator, cancelling
  *                                          by a plugin, the Manager Actions log, the snippet with sortby/sortdir
  *   php smoke.php uninstall <signature>... uninstall and remove the transport packages in this order, newest
- *                                          first, and check that modxNotes is gone
+ *                                          first, check that the policy is gone, and after the last version that
+ *                                          the elements and files are gone too
  *
  * Errors and warnings (PHP notices among them) go to core/cache/logs/error.log, which smoke.sh checks afterwards.
  */
@@ -94,6 +95,22 @@ function login($user)
     $_SESSION['modx.user.contextTokens'] = ['mgr' => $user->get('id')];
 }
 
+// Checks the 2.0 columns and index of the notes table, made as $how; returns [column => type]
+function schema($how)
+{
+    global $modx;
+    $table = $modx->getTableName('modxNotesItem');
+    $columns = [];
+    foreach ($modx->query("SHOW COLUMNS IN {$table}")->fetchAll(PDO::FETCH_ASSOC) as $column) {
+        $columns[$column['Field']] = $column['Type'];
+    }
+    check(!isset($columns['rank']) && isset($columns['position'], $columns['updated_at'], $columns['updated_by']), "{$how}: position, updated_at and updated_by, no rank");
+    check(isset($columns['color']) && $columns['color'] === 'varchar(16)', "{$how}: color is varchar(16)");
+    check((bool)$modx->query("SHOW INDEX FROM {$table} WHERE Key_name = 'position'")->fetch(), "{$how}: position has an index");
+
+    return $columns;
+}
+
 /** @return array{success: bool, message: string, errors: array, object: array, results: array} */
 function run($action, array $properties = [])
 {
@@ -118,7 +135,7 @@ function run($action, array $properties = [])
 }
 
 // The notes that seed adds to 1.2.2-pl: [name, color, active, rank, user_id], ranks not in the order of the ids.
-// User 9999 is a deleted author; NULL and blue are outside the palette, upgraded expects white for them.
+// User 9999 is a deleted author; NULL, blue and Red are outside the palette, upgraded expects white for them.
 $seed = [
     ['upgrade a', 'yellow', 1, 3, 1],
     ['upgrade b', '', 1, 0, 1],
@@ -126,6 +143,7 @@ $seed = [
     ['upgrade d', 'red', 1, 1, 1],
     ['upgrade e', null, 1, 4, 1],
     ['upgrade f', 'blue', 1, 2, 9999],
+    ['upgrade g', 'Red', 1, 6, 1],
 ];
 
 switch (isset($argv[1]) ? $argv[1] : '') {
@@ -138,6 +156,8 @@ switch (isset($argv[1]) ? $argv[1] : '') {
                 fwrite(STDERR, "{$table} has {$notes} notes; the smoke test installs on a clean site: run it on a fresh stand (docker compose down -v)\n");
                 exit(1);
             }
+            // docker/modx.php link made it with createObjectContainer(), as the resolver does on a clean install
+            schema('new table');
             check($modx->exec("DROP TABLE {$table}") !== false, "drop {$table}");
         }
         check($modx->removeCollection($prefix . 'modMenu', ['namespace' => 'modxnotes']) !== false, 'remove the menu');
@@ -154,21 +174,15 @@ switch (isset($argv[1]) ? $argv[1] : '') {
             list($name, $color, $active, $rank, $user) = $note;
             check($insert && $insert->execute([$name, "text of {$name}", $color, $active, $rank, '2020-01-0' . ($i + 1) . ' 10:00:00', $user]), "1.2.2-pl note {$name}");
         }
-        check($modx->exec("ALTER TABLE {$table} ADD COLUMN smoke_foreign varchar(10) NULL") !== false, 'add a column that is not of modxNotes');
+        check($modx->exec("ALTER TABLE {$table} ADD COLUMN smoke_foreign varchar(10) NULL, ADD INDEX smoke_foreign (smoke_foreign)") !== false, 'add a column and an index that are not of modxNotes');
         break;
 
     case 'upgraded':
         $modx->addPackage('modxnotes', MODX_CORE_PATH . 'components/modxnotes/model/');
         $table = $modx->getTableName('modxNotesItem');
-        $columns = [];
-        foreach ($modx->query("SHOW COLUMNS IN {$table}")->fetchAll(PDO::FETCH_ASSOC) as $column) {
-            $columns[$column['Field']] = $column['Type'];
-        }
-        check(!isset($columns['rank']), 'rank is gone');
-        check(isset($columns['position'], $columns['updated_at'], $columns['updated_by']), 'position, updated_at and updated_by added');
-        check(isset($columns['color']) && $columns['color'] === 'varchar(16)', 'color is varchar(16)');
-        check((bool)$modx->query("SHOW INDEX FROM {$table} WHERE Key_name = 'position'")->fetch(), 'position has an index');
-        check(isset($columns['smoke_foreign']) && $modx->exec("ALTER TABLE {$table} DROP COLUMN smoke_foreign") !== false, 'a column that is not of modxNotes stays');
+        $columns = schema('upgraded table');
+        check(isset($columns['smoke_foreign']) && $modx->query("SHOW INDEX FROM {$table} WHERE Key_name = 'smoke_foreign'")->fetch(), 'a column and an index that are not of modxNotes stay');
+        check($modx->exec("ALTER TABLE {$table} DROP COLUMN smoke_foreign") !== false, 'drop them');
 
         $notes = [];
         foreach ($modx->getIterator('modxNotesItem', ['name:LIKE' => 'upgrade %']) as $note) {
@@ -256,8 +270,13 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         // Two notes with the same title and a note without a title (#19); position follows the last note
         $same = run('create', ['name' => 'smoke B']);
         check($same['success'], 'create a second note titled smoke B', $same);
-        $text = run('create', ['description' => 'smoke text only']);
-        check($text['success'] && $text['object']['name'] === '' && (int)$text['object']['position'] === (int)$same['object']['position'] + 1, 'create a note with a text and no title', $text);
+        // The page sends white as an empty color
+        $text = run('create', ['description' => 'smoke text only', 'color' => '']);
+        check($text['success'] && $text['object']['name'] === '' && $text['object']['color'] === '' && (int)$text['object']['position'] === (int)$same['object']['position'] + 1, 'create a white note with a text and no title', $text);
+        $r = run('update', ['id' => $text['object']['id'], 'name' => '', 'color' => '']);
+        check($r['success'], 'update without a title keeps the saved text', $r);
+        $r = run('update', ['id' => $text['object']['id'], 'name' => 'smoke A']);
+        check($r['success'], 'update to the title of another note', $r);
         check(run('remove', ['id' => $same['object']['id']])['success'] && run('remove', ['id' => $text['object']['id']])['success'], 'remove them');
         $r = run('update', ['id' => $b, 'name' => 'smoke B', 'color' => 'blue']);
         check(!$r['success'] && in_array('color', array_column($r['errors'], 'id'), true), 'update with a color outside the palette fails on color', $r);
@@ -281,13 +300,19 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         check($r['success'], 'changecolor', $r);
         $r = run('changecolor', ['id' => $a, 'color' => 'blue']);
         check(!$r['success'] && $modx->getObject('modxNotesItem', $a)->get('color') === 'red', 'changecolor refuses a color outside the palette', $r);
-        // Every change stamps the note; the stamp is cleared first to see the processor set it
+        // Every change stamps the note and keeps its author and creation date. The stamp is cleared and the
+        // author set to another user first, to see what the processor sets
+        $items = $modx->getTableName('modxNotesItem');
         foreach (['changecolor' => ['color' => 'red'], 'disable' => [], 'enable' => [], 'update' => ['name' => 'smoke A2'], 'sort' => ['source' => $a, 'target' => $a]] as $action => $properties) {
-            $modx->exec('UPDATE ' . $modx->getTableName('modxNotesItem') . " SET updated_at = NULL, updated_by = 0 WHERE id = {$a}");
+            $modx->exec("UPDATE {$items} SET updated_at = NULL, updated_by = 0, user_id = 9999, created_at = '2020-01-01 10:00:00' WHERE id = {$a}");
             $r = run($action, array_merge(['id' => $a], $properties));
             $note = $modx->getObject('modxNotesItem', $a);
             check($r['success'] && $note->get('updated_at') && (int)$note->get('updated_by') === $user->get('id'), "{$action} sets updated_at and updated_by", $r);
+            check((int)$note->get('user_id') === 9999 && $note->get('created_at') === '2020-01-01 10:00:00', "{$action} keeps the author and the creation date");
         }
+        $modx->exec("UPDATE {$items} SET user_id = {$user->get('id')} WHERE id = {$a}");
+        $r = run('changecolor', ['id' => $b, 'color' => '']);
+        check($r['success'] && $modx->getObject('modxNotesItem', $b)->get('color') === '', 'changecolor to white', $r);
         $r = run('disable', ['id' => $b]);
         check($r['success'], 'disable', $r);
         $r = run('enable', ['id' => $b]);
@@ -316,7 +341,8 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         check($position('name', 'ASC') === 'A first', 'snippet sortby=name sortdir=ASC');
         check($position('name', 'desc') === 'B first', 'snippet sortby=name sortdir=desc');
         check($position('no_such_field', 'ASC') === 'B first', 'snippet falls back to position for an unknown sortby');
-        // The old name still sorts, with a warning in the log instead of error.log, which smoke.sh checks
+        // The old name still sorts and logs a warning. It goes to an ARRAY log target, so error.log, which smoke.sh
+        // requires to be empty, stays clean
         $logged = [];
         $target = $modx->getLogTarget();
         $modx->setLogTarget(['target' => 'ARRAY', 'options' => ['var' => &$logged]]);
@@ -395,13 +421,19 @@ switch (isset($argv[1]) ? $argv[1] : '') {
 
     case 'uninstall':
         $policy = $modx->getObject($prefix . 'modAccessPolicy', ['name' => 'modxNotesManager']);
-        // Uninstalling the newest version brings back the elements of the version before it
         foreach (array_slice($argv, 2) as $name) {
             $package = $modx->getObject($packageClass, ['signature' => $name]);
             check($package && $package->removePackage(false, true), "uninstall {$name}");
         }
         check(!$modx->getCount($prefix . 'modAccessPolicyTemplate', ['name' => 'modxNotes']) && !$modx->getCount($prefix . 'modAccessPolicy', ['name' => 'modxNotesManager']), 'policy and its template removed');
-        check($policy && !$modx->getCount($prefix . 'modAccessContext', ['policy' => $policy->get('id')]), 'access to the policy removed');
+        if ($policy) {
+            check(!$modx->getCount($prefix . 'modAccessContext', ['policy' => $policy->get('id')]), 'access to the policy removed');
+        }
+        // Uninstalling the newest version brings back the elements of the version before it
+        if ($modx->getCount($packageClass, ['package_name' => 'modxnotes'])) {
+            echo "Other versions of modxnotes are installed, the elements and files are checked after the last one\n";
+            break;
+        }
         check(!$modx->getCount($prefix . 'modSnippet', ['name' => 'modxNotes']), 'snippet removed');
         check(!$modx->getCount($prefix . 'modNamespace', ['name' => 'modxnotes']), 'namespace removed');
         check(!$modx->getCount($prefix . 'modMenu', ['namespace' => 'modxnotes']), 'menu removed');
