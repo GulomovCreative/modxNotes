@@ -30,12 +30,13 @@ class modxNotesItemSortProcessor extends modObjectProcessor
      */
     public function sort(modxNotesItem $source, modxNotesItem $target)
     {
+        $rank = $this->modx->escape('rank');
         $c = $this->modx->newQuery($this->classKey);
         $c->command('UPDATE');
         
         if ($source->get('rank') < $target->get('rank')) {
             $c->query['set']['rank'] = array(
-                'value' => '`rank` - 1',
+                'value' => $rank . ' - 1',
                 'type' => false,
             );
             $c->andCondition(array(
@@ -47,7 +48,7 @@ class modxNotesItemSortProcessor extends modObjectProcessor
             ));
         } else {
             $c->query['set']['rank'] = array(
-                'value' => '`rank` + 1',
+                'value' => $rank . ' + 1',
                 'type' => false,
             );
             $c->andCondition(array(
@@ -78,12 +79,13 @@ class modxNotesItemSortProcessor extends modObjectProcessor
     public function updateIndex()
     {
         // Update indexes
+        $rank = $this->modx->escape('rank');
         $c = $this->modx->newQuery($this->classKey);
         $c->select('id');
-        $c->sortby('rank ASC, id', 'ASC');
+        $c->sortby("{$rank} ASC, id", 'ASC');
         if ($c->prepare() && $c->stmt->execute()) {
             $table = $this->modx->getTableName($this->classKey);
-            $update = $this->modx->prepare("UPDATE {$table} SET rank = ? WHERE id = ?");
+            $update = $this->modx->prepare("UPDATE {$table} SET {$rank} = ? WHERE id = ?");
             $i = 0;
             while ($id = $c->stmt->fetch(PDO::FETCH_COLUMN)) {
                 $update->execute(array($i, $id));
