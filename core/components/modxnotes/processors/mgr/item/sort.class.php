@@ -12,30 +12,52 @@ class modxNotesItemSortProcessor extends modObjectProcessor
      */
     public function process()
     {
-        /** @var msProduct $target */
-        if (!$target = $this->modx->getObject($this->classKey, array('id' => $this->getProperty('target')))) {
-            return $this->failure();
+        if (!$this->checkPermissions()) {
+            return $this->failure($this->modx->lexicon('access_denied'));
         }
-        /** @var msProduct $source */
+
+        /** @var modxNotesItem $target */
+        $target = $this->modx->getObject($this->classKey, array('id' => $this->getProperty('target')));
+        /** @var modxNotesItem $source */
         $source = $this->modx->getObject($this->classKey, array('id' => $this->getProperty('source')));
-        $this->sort($source, $target);
-        $this->updateIndex();
-        
+        if (!$target || !$source) {
+            return $this->failure($this->modx->lexicon('modxnotes_item_err_nf'));
+        }
+
+        if (!$this->modx->beginTransaction()) {
+            $this->logError(null);
+            return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
+        }
+        if (!$this->sort($source, $target) || !$this->updateIndex()) {
+            $this->modx->rollBack();
+            return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
+        }
+        if (!$this->modx->commit()) {
+            $this->logError(null);
+            return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
+        }
+
+        $this->modx->invokeEvent($this->afterSaveEvent, array(
+            'object' => $source,
+        ));
+
         return $this->modx->error->success();
     }
 
     /**
-     * @param msProduct $source
-     * @param msProduct $target
+     * @param modxNotesItem $source
+     * @param modxNotesItem $target
+     * @return bool
      */
     public function sort(modxNotesItem $source, modxNotesItem $target)
     {
+        $rank = $this->modx->escape('rank');
         $c = $this->modx->newQuery($this->classKey);
         $c->command('UPDATE');
         
         if ($source->get('rank') < $target->get('rank')) {
             $c->query['set']['rank'] = array(
-                'value' => '`rank` - 1',
+                'value' => $rank . ' - 1',
                 'type' => false,
             );
             $c->andCondition(array(
@@ -47,7 +69,7 @@ class modxNotesItemSortProcessor extends modObjectProcessor
             ));
         } else {
             $c->query['set']['rank'] = array(
-                'value' => '`rank` + 1',
+                'value' => $rank . ' + 1',
                 'type' => false,
             );
             $c->andCondition(array(
@@ -55,41 +77,58 @@ class modxNotesItemSortProcessor extends modObjectProcessor
                 'rank:<' => $source->rank,
             ));
         }
-        $c->prepare();
-        $c->stmt->execute();
+        if (!$c->prepare() || !$c->stmt->execute()) {
+            return $this->logError($c->stmt);
+        }
         $source->set('rank', $target->get('rank'));
 
         $this->modx->invokeEvent($this->beforeSaveEvent, array(
             'object' => $source,
         ));
 
-        if ($source->save() == false) {
-            return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
-        }
-
-        $this->modx->invokeEvent($this->afterSaveEvent, array(
-            'object' => $source,
-        ));
+        return $source->save() !== false;
     }
 
     /**
-     *
+     * @return bool
      */
     public function updateIndex()
     {
         // Update indexes
+        $rank = $this->modx->escape('rank');
         $c = $this->modx->newQuery($this->classKey);
         $c->select('id');
-        $c->sortby('rank ASC, id', 'ASC');
-        if ($c->prepare() && $c->stmt->execute()) {
-            $table = $this->modx->getTableName($this->classKey);
-            $update = $this->modx->prepare("UPDATE {$table} SET rank = ? WHERE id = ?");
-            $i = 0;
-            while ($id = $c->stmt->fetch(PDO::FETCH_COLUMN)) {
-                $update->execute(array($i, $id));
-                $i++;
-            }
+        $c->sortby("{$rank} ASC, id", 'ASC');
+        if (!$c->prepare() || !$c->stmt->execute()) {
+            return $this->logError($c->stmt);
         }
+        $table = $this->modx->getTableName($this->classKey);
+        if (!$update = $this->modx->prepare("UPDATE {$table} SET {$rank} = ? WHERE id = ?")) {
+            return $this->logError(null);
+        }
+        $i = 0;
+        while ($id = $c->stmt->fetch(PDO::FETCH_COLUMN)) {
+            if (!$update->execute(array($i, $id))) {
+                return $this->logError($update);
+            }
+            $i++;
+        }
+
+        return true;
+    }
+
+    /**
+     * С ERRMODE_SILENT ошибка execute() иначе не попадает в журнал MODX
+     *
+     * @param PDOStatement|null $stmt
+     * @return bool
+     */
+    protected function logError($stmt)
+    {
+        $error = $stmt ? $stmt->errorInfo() : $this->modx->errorInfo();
+        $this->modx->log(modX::LOG_LEVEL_ERROR, '[modxNotes] sort: ' . print_r($error, true));
+
+        return false;
     }
 }
 return 'modxNotesItemSortProcessor';
