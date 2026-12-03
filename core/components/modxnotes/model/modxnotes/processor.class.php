@@ -3,9 +3,9 @@
 require_once __DIR__ . '/compat.inc.php';
 
 /**
- * Base of the note processors that do not extend a modObject*Processor:
- * checks $permission and fires the note events with the parameters MODX gives
- * them in modObjectUpdateProcessor.
+ * Base of the note processors that do not extend modObjectCreate/Update/RemoveProcessor:
+ * checks $permission and fires the note events with the parameters of the before save
+ * event of modObjectUpdateProcessor, plus changes, in both events.
  */
 abstract class modxNotesProcessor extends modObjectProcessor
 {

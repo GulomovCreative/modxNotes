@@ -42,10 +42,10 @@ modxNotes.Ajax = function(action, data, form, reload = false) {
                                 modxNotes.count = data.results.length;
 
                             } else {
-                                // Without modxnotes_save every column is locked and there is no "+" column: append to the end
-                                var add = modxNotes.elements.grid.querySelector('.modxnote__add');
+                                // Before the "+" column or a new note; without modxnotes_save every column is locked, so to the end
+                                var add = modxNotes.config.permissions.save ? modxNotes.elements.grid.querySelector('.modxnote-column--locked') : null;
                                 tmp.map(function(el) {
-                                    modxNotes.elements.grid.insertBefore(el, add ? add.parentNode : null);
+                                    modxNotes.elements.grid.insertBefore(el, add);
                                 });
 
                                 modxNotes.count += data.results.length;

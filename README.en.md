@@ -96,7 +96,7 @@ Event parameters:
 | `$id` | The note ID. It is `0` in `mnOnBeforeCreateNote`. | All. |
 | `$mode` | `new` on creation, `upd` on changes. | All but the remove events. |
 | `$data` | The note fields as an array, as `$object->toArray()` returns them. | `mnOnBeforeCreateNote` and `mnOnBeforeUpdateNote`. On color changes, enabling, disabling and drag and drop also `mnOnUpdateNote`. |
-| `$changes` | What changed: `['field' => ['old' => before, 'new' => after]]`. The field is `color` on color changes, `active` on enabling and disabling, `rank` on drag and drop. | `mnOnBeforeUpdateNote` and `mnOnUpdateNote` on color changes, enabling, disabling and drag and drop. Text changes do not pass it; use `$object->isDirty('name')` there. |
+| `$changes` | What changed: `['field' => ['old' => before, 'new' => after]]`. The field is `color` on color changes, `active` on enabling and disabling, `rank` on drag and drop. | `mnOnBeforeUpdateNote` and `mnOnUpdateNote` on color changes, enabling, disabling and drag and drop. Text changes do not pass it; in `mnOnBeforeUpdateNote` use `$object->isDirty('name')`. |
 
 Any `Before` event can cancel the action. The plugin gives the reason with `$modx->event->output('Reason')`: the note is not saved or removed, the connector returns the reason as an error, and the notes page shows it in a dialog.
 
@@ -111,7 +111,7 @@ While you edit the text, `mnOnBeforeUpdateNote` and `mnOnUpdateNote` fire on eve
 
 On drag and drop the events fire once, for the dragged note. The other notes get renumbered without events.
 
-In 1.x color changes, enabling, disabling, drag and drop and removal passed none of `$mode`, `$id`, `$data` and `$changes`, and ignored the plugin's output.
+`$changes` is new in 2.0.0. In 1.x color changes, enabling, disabling, drag and drop and removal passed only `$object`, without `$mode`, `$id`, `$data` and `$modxNotesItem`, and ignored the plugin's output.
 
 ## Permissions
 

@@ -36,6 +36,7 @@ $_lang['modxnotes_item_err_save'] = 'Ошибка при сохранении з
 $_lang['modxNotesItem_err_ns'] = 'Заметка не указана.';
 $_lang['modxNotesItem_err_nfs'] = 'Заметка [[+id]] не найдена.';
 $_lang['modxNotesItem_err_remove'] = 'Ошибка при удалении заметки.';
+$_lang['modxNotesItem_err_save'] = 'Ошибка при сохранении заметки.';
 
 // Действия в журнале действий менеджера
 $_lang['modxnotes_log_create'] = 'Заметка создана';

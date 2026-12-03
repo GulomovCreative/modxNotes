@@ -65,13 +65,16 @@ function user($username, array $groups = [])
     }
     $modx->removeCollection($prefix . 'modUserGroupMember', ['member' => $user->get('id')]);
     foreach ($groups as $group => $role) {
+        $g = $modx->getObject($prefix . 'modUserGroup', ['name' => $group]);
+        $r = $modx->getObject($prefix . 'modUserGroupRole', ['name' => $role]);
         $member = $modx->newObject($prefix . 'modUserGroupMember');
-        $member->fromArray([
-            'user_group' => $modx->getObject($prefix . 'modUserGroup', ['name' => $group])->get('id'),
-            'member' => $user->get('id'),
-            'role' => $modx->getObject($prefix . 'modUserGroupRole', ['name' => $role])->get('id'),
-        ]);
-        $member->save();
+        if ($g && $r) {
+            $member->fromArray(['user_group' => $g->get('id'), 'member' => $user->get('id'), 'role' => $r->get('id')]);
+        }
+        if (!$g || !$r || !$member->save()) {
+            fwrite(STDERR, "Could not add the user {$username} to {$group} as {$role}\n");
+            exit(1);
+        }
     }
 
     return $user;
@@ -142,12 +145,13 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         $policy = $modx->getObject($prefix . 'modAccessPolicy', ['name' => 'modxNotesManager']);
         check($policy && $template && $policy->get('template') == $template->get('id') && $policy->get('data') == array_fill_keys($permissions, true), 'policy modxNotesManager grants the 4 permissions');
         $administrator = $modx->getObject($prefix . 'modUserGroup', ['name' => 'Administrator']);
-        check($policy && $modx->getCount($prefix . 'modAccessContext', [
+        check($policy && $administrator && $modx->getCount($prefix . 'modAccessContext', [
             'target' => 'mgr',
             'principal_class' => $prefix . 'modUserGroup',
             'principal' => $administrator->get('id'),
+            'authority' => 9999,
             'policy' => $policy->get('id'),
-        ]) === 1, 'Administrator has modxNotesManager in mgr');
+        ]) === 1, 'Administrator has modxNotesManager in mgr for every role');
 
         // Not sudo: the permissions come from the policy that the install gave to Administrator
         $user = user('smoke-manager', ['Administrator' => 'Super User']);
@@ -231,17 +235,21 @@ switch (isset($argv[1]) ? $argv[1] : '') {
         }, array_keys($actions)));
         check(!$missing, 'Manager Actions log has ' . implode(', ', $logged) . ($missing ? '; missing ' . implode(', ', $missing) : ''));
 
-        // A plugin cancels removing and recolouring "smoke keep" and sees the id in mnOnRemoveNote
+        // A plugin cancels removing, recolouring and moving "smoke keep" and records what the events get
         $plugin = $modx->newObject($prefix . 'modPlugin');
         $plugin->fromArray(['name' => 'smoke modxNotes', 'plugincode' => '
-            if ($modx->event->name === "mnOnRemoveNote") {
-                $modx->setPlaceholder("smoke.removed", $id);
-            } elseif ($object->get("name") === "smoke keep" && ($modx->event->name === "mnOnBeforeRemoveNote" || isset($changes["color"]))) {
+            $modx->setPlaceholder("smoke." . $modx->event->name, json_encode(["id" => $id, "changes" => $changes ?? null]));
+            $cancel = $modx->event->name === "mnOnBeforeRemoveNote" || isset($changes["color"]) || isset($changes["rank"]);
+            if ($cancel && strpos($modx->event->name, "mnOnBefore") === 0 && $object->get("name") === "smoke keep") {
                 $modx->event->output("kept by smoke " . json_encode($changes ?? null));
             }
         ']);
         check($plugin->save(), 'plugin saved');
-        foreach (['mnOnBeforeRemoveNote', 'mnOnBeforeUpdateNote', 'mnOnRemoveNote'] as $event) {
+        $placeholder = function ($event) {
+            global $modx;
+            return json_decode((string)$modx->getPlaceholder('smoke.' . $event), true);
+        };
+        foreach (['mnOnBeforeRemoveNote', 'mnOnBeforeUpdateNote', 'mnOnUpdateNote', 'mnOnRemoveNote'] as $event) {
             $link = $modx->newObject($prefix . 'modPluginEvent');
             $link->fromArray(['pluginid' => $plugin->get('id'), 'event' => $event, 'priority' => 0, 'propertyset' => 0], '', true, true);
             $link->save();
@@ -249,17 +257,32 @@ switch (isset($argv[1]) ? $argv[1] : '') {
             $modx->eventMap[$event][$plugin->get('id')] = '';
         }
         $keep = run('create', ['name' => 'smoke keep', 'color' => 'green']);
+        check($keep['success'], 'create smoke keep', $keep);
         $keep = isset($keep['object']['id']) ? (int)$keep['object']['id'] : 0;
+        $other = run('create', ['name' => 'smoke other']);
+        $other = isset($other['object']['id']) ? (int)$other['object']['id'] : 0;
+        $ranks = function () use ($keep, $other) {
+            global $modx;
+            return [$modx->getObject('modxNotesItem', $keep)->get('rank'), $modx->getObject('modxNotesItem', $other)->get('rank')];
+        };
+        $before = $ranks();
         $r = run('remove', ['id' => $keep]);
         check(!$r['success'] && strpos($r['message'], 'kept by smoke') !== false && $modx->getCount('modxNotesItem', $keep), 'mnOnBeforeRemoveNote cancels remove', $r);
         $r = run('changecolor', ['id' => $keep, 'color' => 'red']);
         check(!$r['success'] && strpos($r['message'], 'kept by smoke {"color":{"old":"green","new":"red"}}') !== false, 'mnOnBeforeUpdateNote gets changes and cancels changecolor', $r);
         check($modx->getObject('modxNotesItem', $keep)->get('color') === 'green', 'cancelled color is not saved');
+        $r = run('sort', ['source' => $keep, 'target' => $other]);
+        check(!$r['success'] && strpos($r['message'], 'kept by smoke {"rank":') !== false && $ranks() === $before, 'mnOnBeforeUpdateNote cancels sort, the order stays', $r);
+
         $r = run('update', ['id' => $keep, 'name' => 'smoke gone']);
-        check($r['success'], 'update without a color change is not cancelled', $r);
+        check($r['success'] && $placeholder('mnOnBeforeUpdateNote') === ['id' => $keep, 'changes' => null], 'update of the text passes no changes', $r);
+        $r = run('changecolor', ['id' => $keep, 'color' => 'red']);
+        check($r['success'] && $modx->getObject('modxNotesItem', $keep)->get('color') === 'red', 'changecolor after the rename', $r);
+        check($placeholder('mnOnUpdateNote') === ['id' => $keep, 'changes' => ['color' => ['old' => 'green', 'new' => 'red']]], 'mnOnUpdateNote gets the id and changes');
         $r = run('remove', ['id' => $keep]);
         check($r['success'] && !$modx->getCount('modxNotesItem', $keep), 'remove after the rename', $r);
-        check($keep && $modx->getPlaceholder('smoke.removed') == $keep, 'mnOnRemoveNote gets the id of the removed note');
+        check($keep && $placeholder('mnOnRemoveNote')['id'] === $keep, 'mnOnRemoveNote gets the id of the removed note');
+        check(run('remove', ['id' => $other])['success'], 'remove smoke other');
 
         $plugin->remove();
         // modUser::remove() fails on its relation to the abstract class modAccess

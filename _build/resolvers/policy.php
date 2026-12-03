@@ -11,9 +11,7 @@ if (is_file(MODX_CORE_PATH . 'components/modxnotes/model/modxnotes/compat.inc.ph
 if ($transport->xpdo) {
     $modx =& $transport->xpdo;
     $prefix = class_exists('MODX\Revolution\modX') ? 'MODX\Revolution\\' : '';
-    // This vehicle comes after the policy: it is installed already and on uninstall not removed yet
-    $policy = $modx->getObject($prefix . 'modAccessPolicy', ['name' => 'modxNotesManager']);
-
+    // This vehicle comes after the policy template: it is installed already and on uninstall not removed yet
     switch ($options[xPDOTransport::PACKAGE_ACTION]) {
         case xPDOTransport::ACTION_INSTALL:
         case xPDOTransport::ACTION_UPGRADE:
@@ -27,6 +25,7 @@ if ($transport->xpdo) {
             if ($from2x) {
                 break;
             }
+            $policy = $modx->getObject($prefix . 'modAccessPolicy', ['name' => 'modxNotesManager']);
             $group = $modx->getObject($prefix . 'modUserGroup', ['name' => 'Administrator']);
             if (!$policy || !$group) {
                 $modx->log(modX::LOG_LEVEL_ERROR, 'Could not give the policy modxNotesManager to the user group Administrator: '
@@ -54,8 +53,18 @@ if ($transport->xpdo) {
             break;
 
         case xPDOTransport::ACTION_UNINSTALL:
-            if ($policy) {
-                $modx->removeCollection($prefix . 'modAccessContext', ['policy' => $policy->get('id')]);
+            // The template takes with it every policy made on it, modxNotesManager and the administrator's own
+            $template = $modx->getObject($prefix . 'modAccessPolicyTemplate', ['name' => 'modxNotes']);
+            if (!$template) {
+                $modx->log($modx::LOG_LEVEL_WARN, 'No policy template modxNotes: remove the access to its policies in Access Control Lists by hand');
+                break;
+            }
+            $policies = [];
+            foreach ($modx->getIterator($prefix . 'modAccessPolicy', ['template' => $template->get('id')]) as $policy) {
+                $policies[] = $policy->get('id');
+            }
+            if ($policies) {
+                $modx->removeCollection($prefix . 'modAccessContext', ['policy:IN' => $policies]);
             }
             break;
     }

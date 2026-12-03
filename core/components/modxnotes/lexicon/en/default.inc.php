@@ -36,6 +36,7 @@ $_lang['modxnotes_item_err_save'] = 'An error occurred while trying to save the 
 $_lang['modxNotesItem_err_ns'] = 'Note not specified.';
 $_lang['modxNotesItem_err_nfs'] = 'Note [[+id]] not found.';
 $_lang['modxNotesItem_err_remove'] = 'An error occurred while trying to remove the note.';
+$_lang['modxNotesItem_err_save'] = 'An error occurred while trying to save the note.';
 
 // Actions in the Manager Actions log
 $_lang['modxnotes_log_create'] = 'Note created';
