@@ -16,7 +16,7 @@ modxNotes.Utils = {
                 var el = this.createNode('div', {
                     class: 'modxnote-column',
                 });
-                if (drag) {
+                if (drag && modxNotes.config.permissions.save) {
                     var dragEl = null;
                     el.setAttribute('draggable', 'true');
                     el.addEventListener('dragstart', modxNotes.Events.DD.handleDragStart, false);
@@ -40,7 +40,11 @@ modxNotes.Utils = {
                     placeholder: _('modxnotes_item_name_placeholder'),
                     value: data ? data.name : '',
                 });
-                name.addEventListener('keyup', data ? modxNotes.Events.update : modxNotes.Events.create);
+                if (modxNotes.config.permissions.save) {
+                    name.addEventListener('keyup', data ? modxNotes.Events.update : modxNotes.Events.create);
+                } else {
+                    name.readOnly = true;
+                }
                 name.addEventListener('blur', modxNotes.Events.blur);
                 el.addEventListener('click', modxNotes.Events.focus);
                 el.append(name);
@@ -56,7 +60,11 @@ modxNotes.Utils = {
                     placeholder: _('modxnotes_item_description_placeholder'),
                 });
                 description.innerText = data ? data.description : '';
-                description.addEventListener('keyup', data ? modxNotes.Events.update : modxNotes.Events.create);
+                if (modxNotes.config.permissions.save) {
+                    description.addEventListener('keyup', data ? modxNotes.Events.update : modxNotes.Events.create);
+                } else {
+                    description.readOnly = true;
+                }
                 description.addEventListener('blur', modxNotes.Events.blur);
                 el.addEventListener('click', modxNotes.Events.focus);
                 el.append(description);
@@ -90,7 +98,11 @@ modxNotes.Utils = {
                     value: data ? data.color : '',
                 });
 
-                el.append(id, this.createElement('name', data), this.createElement('description', data), remove, color);
+                el.append(id, this.createElement('name', data), this.createElement('description', data), color);
+                // Without data it is a new note: the button drops it before it is saved
+                if (data ? modxNotes.config.permissions.remove : modxNotes.config.permissions.save) {
+                    el.append(remove);
+                }
 
                 if (data) {
                     var active = this.createNode('input', {
@@ -107,9 +119,11 @@ modxNotes.Utils = {
                         el.classList.add('modxnote--' + data.color);
                     }
 
-                    var toolbar = this.createElement('toolbar', data);
-                    var info = this.createElement('info', data);
-                    el.append(active, toolbar, info);
+                    el.append(active);
+                    if (modxNotes.config.permissions.save) {
+                        el.append(this.createElement('toolbar', data));
+                    }
+                    el.append(this.createElement('info', data));
                 }
 
                 break;

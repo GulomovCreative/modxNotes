@@ -76,6 +76,7 @@ switch (isset($argv[1]) ? $argv[1] : '') {
             'parent' => 'components',
             'action' => 'home',
             'description' => 'modxnotes_menu_desc',
+            'permissions' => 'modxnotes_view',
             'namespace' => 'modxnotes',
             'icon' => '',
             'menuindex' => 0,

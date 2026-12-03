@@ -7,7 +7,7 @@ class modxNotesItemCreateProcessor extends modObjectCreateProcessor
     public $languageTopics = ['modxnotes'];
     public $beforeSaveEvent = 'mnOnBeforeCreateNote';
     public $afterSaveEvent = 'mnOnCreateNote';
-    //public $permission = 'create';
+    public $permission = 'modxnotes_save';
 
 
     /**
@@ -43,6 +43,14 @@ class modxNotesItemCreateProcessor extends modObjectCreateProcessor
         return parent::beforeSave();
     }
 
+
+    /**
+     * @return void
+     */
+    public function logManagerAction()
+    {
+        $this->modx->logManagerAction('modxnotes_log_create', $this->classKey, $this->object->get('id'));
+    }
 }
 
 return 'modxNotesItemCreateProcessor';

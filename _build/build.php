@@ -234,6 +234,70 @@ class modxNotesPackage
 
 
     /**
+     * Add access policy templates with their permissions and policies
+     */
+    protected function policies()
+    {
+        /** @noinspection PhpIncludeInspection */
+        $templates = include($this->config['elements'] . 'policies.php');
+        if (!is_array($templates)) {
+            $this->modx->log(modX::LOG_LEVEL_ERROR, 'Could not package in Access Policies');
+
+            return;
+        }
+        // The policies are related objects of their template, so the transport sets their template id
+        $related = [
+            xPDOTransport::PRESERVE_KEYS => false,
+            xPDOTransport::UPDATE_OBJECT => true,
+        ];
+        $attributes = [
+            xPDOTransport::UNIQUE_KEY => 'name',
+            xPDOTransport::PRESERVE_KEYS => false,
+            xPDOTransport::UPDATE_OBJECT => true,
+            xPDOTransport::RELATED_OBJECTS => true,
+            xPDOTransport::RELATED_OBJECT_ATTRIBUTES => [
+                'Permissions' => array_merge($related, [xPDOTransport::UNIQUE_KEY => ['template', 'name']]),
+                'Policies' => array_merge($related, [xPDOTransport::UNIQUE_KEY => 'name']),
+            ],
+        ];
+        $lexicon = $this->config['name_lower'] . ':permissions';
+        foreach ($templates as $name => $data) {
+            /** @var modAccessPolicyTemplate $template */
+            $template = $this->modx->newObject('modAccessPolicyTemplate');
+            $template->fromArray([
+                'name' => $name,
+                'description' => $data['description'],
+                'template_group' => $data['template_group'],
+                'lexicon' => $lexicon,
+            ], '', true, true);
+            $permissions = [];
+            foreach ($data['permissions'] as $permission) {
+                $permissions[$permission] = $this->modx->newObject('modAccessPermission');
+                $permissions[$permission]->fromArray([
+                    'name' => $permission,
+                    'description' => $permission,
+                    'value' => true,
+                ], '', true, true);
+            }
+            $template->addMany($permissions, 'Permissions');
+            $policies = [];
+            foreach ($data['policies'] as $policy => $description) {
+                $policies[$policy] = $this->modx->newObject('modAccessPolicy');
+                $policies[$policy]->fromArray([
+                    'name' => $policy,
+                    'description' => $description,
+                    'lexicon' => $lexicon,
+                    'data' => json_encode(array_fill_keys($data['permissions'], true)),
+                ], '', true, true);
+            }
+            $template->addMany($policies, 'Policies');
+            $this->builder->putVehicle($this->builder->createVehicle($template, $attributes));
+        }
+        $this->modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($templates) . ' Access Policy Templates');
+    }
+
+
+    /**
      * Add snippets
      */
     protected function snippets()

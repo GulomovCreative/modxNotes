@@ -2,9 +2,10 @@
 #
 # Smoke test of the release package on the stand (#36). Builds the package on
 # modx2, then on each site: removes what "docker/modx.php link" registered and
-# the component symlinks, installs the zip, checks the installed elements, runs
-# every processor as the manager admin and the snippet with sortby/sortdir
-# (smoke.php), uninstalls the package, and fails if core/cache/logs/error.log
+# the component symlinks, installs the zip, checks the installed elements and
+# the policy, runs every processor as a user without permissions and as a member
+# of Administrator, cancels actions by a plugin, checks the Manager Actions log
+# and the snippet with sortby/sortdir (smoke.php), uninstalls the package, and fails if core/cache/logs/error.log
 # got an error or a warning meanwhile.
 #
 # Usage: _build/ci/smoke.sh [modx2] [modx3]  (default: both; the named sites
@@ -56,6 +57,9 @@ for site in "$@"; do
     if docker compose exec -T "$site" test -e "$log"; then
         errors="$(docker compose exec -T "$site" cat "$log")"
         errors="$(grep -v 'login.class.php : [0-9]*) PHP warning: Undefined array key "HTTP_ACCEPT_LANGUAGE"' <<<"$errors" || true)"
+        # Uninstalling the policy template removes its permissions and policies with it, and then xPDO
+        # warns that they are gone when it comes to them as related objects. Drops such entries whole.
+        errors="$(awk '/^\[20[0-9][0-9]-/ { skip = /\(WARN .* Skipping modAccess(Permission|Policy) object \(data object does not exist/ } !skip' <<<"$errors")"
     fi
     if [ -n "$errors" ]; then
         echo "FAIL $site: core/cache/logs/error.log is not empty:" >&2

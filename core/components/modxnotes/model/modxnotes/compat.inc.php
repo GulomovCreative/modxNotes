@@ -14,6 +14,7 @@
         'modObjectCreateProcessor' => 'MODX\Revolution\Processors\Model\CreateProcessor',
         'modObjectGetProcessor' => 'MODX\Revolution\Processors\Model\GetProcessor',
         'modObjectGetListProcessor' => 'MODX\Revolution\Processors\Model\GetListProcessor',
+        'modObjectRemoveProcessor' => 'MODX\Revolution\Processors\Model\RemoveProcessor',
         'modObjectUpdateProcessor' => 'MODX\Revolution\Processors\Model\UpdateProcessor',
         'xPDOQuery' => 'xPDO\Om\xPDOQuery',
         'xPDOSimpleObject' => 'xPDO\Om\xPDOSimpleObject',

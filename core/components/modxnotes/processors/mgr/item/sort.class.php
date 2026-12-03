@@ -1,21 +1,14 @@
 <?php
-class modxNotesItemSortProcessor extends modObjectProcessor
+
+require_once dirname(__DIR__, 3) . '/model/modxnotes/processor.class.php';
+
+class modxNotesItemSortProcessor extends modxNotesProcessor
 {
-    public $objectType = 'modxNotesItem';
-    public $classKey = 'modxNotesItem';
-    public $beforeSaveEvent = 'mnOnBeforeUpdateNote';
-    public $afterSaveEvent = 'mnOnUpdateNote';
-
-
     /**
      * @return array|string
      */
     public function process()
     {
-        if (!$this->checkPermissions()) {
-            return $this->failure($this->modx->lexicon('access_denied'));
-        }
-
         /** @var modxNotesItem $target */
         $target = $this->modx->getObject($this->classKey, array('id' => $this->getProperty('target')));
         /** @var modxNotesItem $source */
@@ -24,11 +17,20 @@ class modxNotesItemSortProcessor extends modObjectProcessor
             return $this->failure($this->modx->lexicon('modxnotes_item_err_nf'));
         }
 
+        // The other notes shift without events: the event is about the dragged one
+        $from = $source->get('rank');
+        $source->set('rank', $target->get('rank'));
+        $changes = ['rank' => ['old' => $from, 'new' => $source->get('rank')]];
+        $error = $this->fireNoteEvent($this->beforeSaveEvent, $source, $changes);
+        if ($error !== '') {
+            return $this->failure($error);
+        }
+
         if (!$this->modx->beginTransaction()) {
             $this->logError(null);
             return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
         }
-        if (!$this->sort($source, $target) || !$this->updateIndex()) {
+        if (!$this->sort($from, $source->get('rank')) || !$source->save() || !$this->updateIndex()) {
             $this->modx->rollBack();
             return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
         }
@@ -37,32 +39,33 @@ class modxNotesItemSortProcessor extends modObjectProcessor
             return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
         }
 
-        $this->modx->invokeEvent($this->afterSaveEvent, array(
-            'object' => $source,
-        ));
+        $this->fireNoteEvent($this->afterSaveEvent, $source, $changes);
+        $this->modx->logManagerAction('modxnotes_log_sort', $this->classKey, $source->get('id'));
 
         return $this->modx->error->success();
     }
 
     /**
-     * @param modxNotesItem $source
-     * @param modxNotesItem $target
+     * Shifts the notes between the old and the new rank of the dragged note
+     *
+     * @param int $from
+     * @param int $to
      * @return bool
      */
-    public function sort(modxNotesItem $source, modxNotesItem $target)
+    public function sort($from, $to)
     {
         $rank = $this->modx->escape('rank');
         $c = $this->modx->newQuery($this->classKey);
         $c->command('UPDATE');
         
-        if ($source->get('rank') < $target->get('rank')) {
+        if ($from < $to) {
             $c->query['set']['rank'] = array(
                 'value' => $rank . ' - 1',
                 'type' => false,
             );
             $c->andCondition(array(
-                'rank:<=' => $target->rank,
-                'rank:>' => $source->rank,
+                'rank:<=' => $to,
+                'rank:>' => $from,
             ));
             $c->andCondition(array(
                 'rank:>' => 0,
@@ -73,20 +76,15 @@ class modxNotesItemSortProcessor extends modObjectProcessor
                 'type' => false,
             );
             $c->andCondition(array(
-                'rank:>=' => $target->rank,
-                'rank:<' => $source->rank,
+                'rank:>=' => $to,
+                'rank:<' => $from,
             ));
         }
         if (!$c->prepare() || !$c->stmt->execute()) {
             return $this->logError($c->stmt);
         }
-        $source->set('rank', $target->get('rank'));
 
-        $this->modx->invokeEvent($this->beforeSaveEvent, array(
-            'object' => $source,
-        ));
-
-        return $source->save() !== false;
+        return true;
     }
 
     /**

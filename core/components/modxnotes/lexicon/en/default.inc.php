@@ -31,3 +31,18 @@ $_lang['modxnotes_item_err_nf'] = 'Note not found.';
 $_lang['modxnotes_item_err_ns'] = 'Note not specified.';
 $_lang['modxnotes_item_err_remove'] = 'An error occurred while trying to remove the note.';
 $_lang['modxnotes_item_err_save'] = 'An error occurred while trying to save the note.';
+
+// MODX builds these keys from the objectType of the processors
+$_lang['modxNotesItem_err_ns'] = 'Note not specified.';
+$_lang['modxNotesItem_err_nfs'] = 'Note [[+id]] not found.';
+$_lang['modxNotesItem_err_remove'] = 'An error occurred while trying to remove the note.';
+$_lang['modxNotesItem_err_save'] = 'An error occurred while trying to save the note.';
+
+// Actions in the Manager Actions log
+$_lang['modxnotes_log_create'] = 'Note created';
+$_lang['modxnotes_log_update'] = 'Note changed';
+$_lang['modxnotes_log_color'] = 'Note color changed';
+$_lang['modxnotes_log_enable'] = 'Note enabled';
+$_lang['modxnotes_log_disable'] = 'Note disabled';
+$_lang['modxnotes_log_sort'] = 'Note moved';
+$_lang['modxnotes_log_remove'] = 'Note removed';

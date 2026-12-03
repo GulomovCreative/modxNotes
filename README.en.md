@@ -17,7 +17,9 @@ Notes in the MODX Revolution manager. The notes page is written in plain JavaScr
 - Each card shows the author, linked to their profile, and the creation date in the format from the `modxnotes_date_format` setting.
 - Deleting a note asks for confirmation.
 - The list loads 12 notes at a time as you scroll.
-- Six `mnOn*` events for plugins.
+- Permissions to view, change and remove notes; the policy for the Administrator group comes with the package.
+- Six `mnOn*` events for plugins; a plugin can cancel the action in any `Before` event.
+- Note changes go to the Manager Actions log.
 - Russian and English lexicons.
 
 ## Requirements
@@ -86,17 +88,55 @@ The package registers six events. Attach a plugin to them and it runs when notes
 | `mnOnBeforeRemoveNote` | Before a note is removed. |
 | `mnOnRemoveNote` | After a note is removed. |
 
-Every event gets `$object`, the note object (`modxNotesItem`). On creation and on text changes MODX also passes `$mode` (`new` or `upd`), `$id` and `$modxNotesItem`, plus `$data` with the note fields in the `Before` events.
+Event parameters:
 
-Only `mnOnBeforeCreateNote`, and `mnOnBeforeUpdateNote` on text changes, can cancel the action. The plugin does it by calling `$modx->event->output('Reason')`: the note is not saved, and the message comes back in the connector response. The notes page does not display such messages. On color changes, enabling, disabling, drag and drop and removal the plugin's output is ignored.
+| Parameter | What it holds | Events |
+|---|---|---|
+| `$object`, `$modxNotesItem` | The note object (`modxNotesItem`). In the `Before` events it already has the new values. | All. |
+| `$id` | The note ID. It is `0` in `mnOnBeforeCreateNote`. | All. |
+| `$mode` | `new` on creation, `upd` on changes. | All but the remove events. |
+| `$data` | The note fields as an array, as `$object->toArray()` returns them. | `mnOnBeforeCreateNote` and `mnOnBeforeUpdateNote`. On color changes, enabling, disabling and drag and drop also `mnOnUpdateNote`. |
+| `$changes` | What changed: `['field' => ['old' => before, 'new' => after]]`. The field is `color` on color changes, `active` on enabling and disabling, `rank` on drag and drop. | `mnOnBeforeUpdateNote` and `mnOnUpdateNote` on color changes, enabling, disabling and drag and drop. Text changes do not pass it; in `mnOnBeforeUpdateNote` use `$object->isDirty('name')`. |
+
+Any `Before` event can cancel the action. The plugin gives the reason with `$modx->event->output('Reason')`: the note is not saved or removed, the connector returns the reason as an error, and the notes page shows it in a dialog.
+
+```php
+// Plugin on mnOnBeforeUpdateNote: no red notes
+if (isset($changes['color']) && $changes['color']['new'] === 'red') {
+    $modx->event->output('Red notes are not allowed');
+}
+```
 
 While you edit the text, `mnOnBeforeUpdateNote` and `mnOnUpdateNote` fire on every autosave, that is, after each pause in typing.
 
 On drag and drop the events fire once, for the dragged note. The other notes get renumbered without events.
 
+`$changes` is new in 2.0.0. In 1.x color changes, enabling, disabling, drag and drop and removal passed only `$object`, without `$mode`, `$id`, `$data` and `$modxNotesItem`, and ignored the plugin's output.
+
 ## Permissions
 
-The package has no permissions of its own. The notes page and every action on notes are available to any user who can log in to the manager.
+The package installs the access policy template `modxNotes` and the policy `modxNotesManager` based on it:
+
+| Permission | What it allows |
+|---|---|
+| `modxnotes_view` | The "modxNotes" menu item, the notes page, the list of notes. |
+| `modxnotes_save` | Creating and editing notes, changing the color, enabling and disabling, drag and drop. |
+| `modxnotes_remove` | Removing notes. |
+| `modxnotes_view_all` | Has no effect yet. It is reserved for personal notes ([#32](https://github.com/GulomovCreative/modxNotes/issues/32)). |
+
+`modxNotesManager` grants all four. On install and on upgrade from 1.x the package gives this policy to the Administrator user group in the `mgr` context, so administrators keep working as before. Users with `sudo` need no permissions. An upgrade from 2.x leaves the assignments alone.
+
+In 1.x anyone who could log in to the manager had the notes. After the upgrade users outside the Administrator group and without `sudo` lose access until they are given the permissions.
+
+Other groups get the permissions from an administrator. In "Access Control Lists" edit the group, add the `mgr` context with the `modxNotesManager` policy on the "Context Access" tab, then flush permissions. To grant only some permissions, for example read only, create your own policy on the `modxNotes` template and tick what you need. Do not edit `modxNotesManager`: a package upgrade overwrites it.
+
+The "modxNotes" item sits in the "Extras" menu, which MODX shows only with the `components` permission. Without it the page still opens at `manager/?a=home&namespace=modxnotes`.
+
+The page hides what the user may not do: without `modxnotes_save` there is no new note button, no colors, no switch and no drag and drop, and the fields are read only; without `modxnotes_remove` there is no remove button. The connector checks the permissions on its own, so a request that bypasses the page is denied as well.
+
+## Manager Actions log
+
+Creating, editing, changing the color, enabling, disabling, dragging and removing a note go to the Manager Actions log. The action is stored as a lexicon key: `modxnotes_log_create`, `modxnotes_log_update`, `modxnotes_log_color`, `modxnotes_log_enable`, `modxnotes_log_disable`, `modxnotes_log_sort`, `modxnotes_log_remove`. MODX shows the key as it is; the translations are in the `modxnotes:default` lexicon. The object shows as `modxNotesItem (id)`.
 
 ## Roadmap
 
