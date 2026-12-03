@@ -13,7 +13,9 @@ if ($transport->xpdo && $options[xPDOTransport::PACKAGE_ACTION] == xPDOTransport
     ]);
     if ($setting) {
         $setting->set('area', 'modxnotes_main');
-        $setting->save();
+        if (!$setting->save()) {
+            $modx->log(modX::LOG_LEVEL_ERROR, 'Could not move modxnotes_date_format to area modxnotes_main');
+        }
     }
 }
 
