@@ -1,9 +1,9 @@
 <?php
 /**
  * MODX 3 classes under the MODX 2 names used in modxNotes, so one code base
- * runs on both. MODX 3 declares most of these aliases itself in
- * core/include/deprecated.php, but that file is deprecated and can be turned
- * off with load_deprecated_global_class_aliases.
+ * runs on both. MODX 3 declares these aliases itself in
+ * core/include/deprecated.php, but only while the deprecated config option
+ * load_deprecated_global_class_aliases is on.
  */
 // A closure keeps $alias and $class out of the scope of the including file
 (function () {
