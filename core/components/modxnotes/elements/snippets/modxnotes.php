@@ -35,7 +35,7 @@ foreach ($items as $item) {
             return $value;
         }
 
-        return str_replace(['[', ']'], ['&#91;', '&#93;'], htmlspecialchars($value, ENT_QUOTES, 'UTF-8'));
+        return str_replace(['[', ']'], ['&#91;', '&#93;'], htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
     }, $item->toArray());
     $list[] = $modx->getChunk($tpl, $fields);
 }
