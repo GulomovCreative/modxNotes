@@ -24,12 +24,18 @@ class modxNotesItemSortProcessor extends modObjectProcessor
             return $this->failure($this->modx->lexicon('modxnotes_item_err_nf'));
         }
 
-        $this->modx->beginTransaction();
+        if (!$this->modx->beginTransaction()) {
+            $this->logError(null);
+            return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
+        }
         if (!$this->sort($source, $target) || !$this->updateIndex()) {
             $this->modx->rollBack();
             return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
         }
-        $this->modx->commit();
+        if (!$this->modx->commit()) {
+            $this->logError(null);
+            return $this->failure($this->modx->lexicon('modxnotes_item_err_save'));
+        }
 
         $this->modx->invokeEvent($this->afterSaveEvent, array(
             'object' => $source,
@@ -72,7 +78,7 @@ class modxNotesItemSortProcessor extends modObjectProcessor
             ));
         }
         if (!$c->prepare() || !$c->stmt->execute()) {
-            return false;
+            return $this->logError($c->stmt);
         }
         $source->set('rank', $target->get('rank'));
 
@@ -94,21 +100,35 @@ class modxNotesItemSortProcessor extends modObjectProcessor
         $c->select('id');
         $c->sortby("{$rank} ASC, id", 'ASC');
         if (!$c->prepare() || !$c->stmt->execute()) {
-            return false;
+            return $this->logError($c->stmt);
         }
         $table = $this->modx->getTableName($this->classKey);
         if (!$update = $this->modx->prepare("UPDATE {$table} SET {$rank} = ? WHERE id = ?")) {
-            return false;
+            return $this->logError(null);
         }
         $i = 0;
         while ($id = $c->stmt->fetch(PDO::FETCH_COLUMN)) {
             if (!$update->execute(array($i, $id))) {
-                return false;
+                return $this->logError($update);
             }
             $i++;
         }
 
         return true;
+    }
+
+    /**
+     * С ERRMODE_SILENT ошибка execute() иначе не попадает в журнал MODX
+     *
+     * @param PDOStatement|null $stmt
+     * @return bool
+     */
+    protected function logError($stmt)
+    {
+        $error = $stmt ? $stmt->errorInfo() : $this->modx->errorInfo();
+        $this->modx->log(modX::LOG_LEVEL_ERROR, '[modxNotes] sort: ' . print_r($error, true));
+
+        return false;
     }
 }
 return 'modxNotesItemSortProcessor';
