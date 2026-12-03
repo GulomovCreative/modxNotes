@@ -1,0 +1,109 @@
+name: modxnotes
+
+# Local stand: MODX 2.8 and MODX 3 on one MySQL 8. The repository is mounted
+# at /extra/modxNotes, and core/components/modxnotes and
+# assets/components/modxnotes of both sites are symlinks into it, so changes
+# apply without a build.
+# Ports and the admin password come from .env (see .env.example), usage is in
+# docker/README.md.
+
+x-modx: &modx
+  restart: unless-stopped
+  # Apache starts once MODX is installed and the sources are linked.
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/manager/"]
+    interval: 5s
+    timeout: 5s
+    retries: 60
+    start_period: 120s
+  depends_on:
+    db:
+      condition: service_healthy
+
+x-modx-env: &modx-env
+  DB_HOST: db
+  DB_USER: modx
+  DB_PASSWORD: modx
+  MODX_ADMIN_USER: ${MODX_ADMIN_USER:-admin}
+  MODX_ADMIN_PASSWORD: ${MODX_ADMIN_PASSWORD:-modxnotes-dev}
+  HOST_UID: ${HOST_UID:-1000}
+  HOST_GID: ${HOST_GID:-1000}
+
+services:
+  db:
+    image: mysql:8.0
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: modx
+      MYSQL_PASSWORD: modx
+      MYSQL_DATABASE: modx3
+    volumes:
+      - db:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "${DB_PORT:-13313}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  modx2:
+    <<: *modx
+    build:
+      context: docker
+      dockerfile: php/Dockerfile
+      args:
+        PHP_VERSION: "7.4"
+        MODX_VERSION: "2.8.6-pl"
+    environment:
+      <<: *modx-env
+      DB_NAME: modx2
+      MODX_HTTP_HOST: "localhost:${MODX2_PORT:-8023}"
+    ports:
+      - "${MODX2_PORT:-8023}:80"
+    volumes:
+      - modx2:/var/www/html
+      - ./:/extra/modxNotes
+
+  modx3:
+    <<: *modx
+    build:
+      context: docker
+      dockerfile: php/Dockerfile
+      args:
+        PHP_VERSION: "8.3"
+        MODX_VERSION: "3.2.4-pl"
+    # The model classes are generated on modx2 (xPDO 2 format, MODX 3 reads
+    # them too), so modx3 starts after it.
+    depends_on:
+      db:
+        condition: service_healthy
+      modx2:
+        condition: service_healthy
+    environment:
+      <<: *modx-env
+      DB_NAME: modx3
+      MODX_HTTP_HOST: "localhost:${MODX3_PORT:-8033}"
+    ports:
+      - "${MODX3_PORT:-8033}:80"
+    volumes:
+      - modx3:/var/www/html
+      - ./:/extra/modxNotes
+
+  adminer:
+    image: adminer
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "${ADMINER_PORT:-8082}:8080"
+    depends_on:
+      - db
+    restart: unless-stopped
+
+volumes:
+  db:
+  modx2:
+  modx3:
